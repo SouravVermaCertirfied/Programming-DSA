@@ -1,4 +1,4 @@
-### 1. I2C vs. SPI Communication Protocols Comparison
+## 1. I2C vs. SPI Communication Protocols Comparison
 
 | Feature | I2C Communication Protocol | SPI Communication Protocol |
 | --- | --- | --- |
@@ -15,7 +15,9 @@
 
 ---
 
-### 2. Deep Dive: I2C Protocol Features, Advantages, & Disadvantages
+<br>
+
+## 2. Deep Dive: I2C Protocol Features, Advantages, & Disadvantages
 
 | Aspect | Category | Details & Characteristics |
 | --- | --- | --- |
@@ -27,11 +29,12 @@
 | **Disadvantages** | Cons | • Slower data speeds compared to SPI<br><br>• Unsuitable for long-distance communication<br><br>• Restricted to half-duplex operation |
 ---
 
-### When to Choose I2C vs. SPI
+## When to Choose I2C vs. SPI
 
 Choosing between I2C and SPI depends entirely on your project's constraints regarding **pin count, speed, distance, and the number of devices** you need to connect.
 
 ---
+<br>
 
 ### Comparison & Selection Guide
 

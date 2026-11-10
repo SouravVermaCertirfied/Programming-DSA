@@ -1,4 +1,4 @@
-# 1. How does the I2C slave like a sensor or eeprom progess the bits coming from the master ?
+# 1. How does the I2C slave like a sensor or eeprom progess the bits coming from the master - if the slave does not has a any software running on it ?
 
 Most I2C sensors do not run a software program or firmware for communication. Instead, everything from listening to the bus to responding is handled by **dedicated hardwired digital logic** (shift registers, comparators, and finite state machines) etched directly into the silicon.
 
