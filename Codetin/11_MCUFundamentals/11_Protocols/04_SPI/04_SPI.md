@@ -78,8 +78,3 @@ There are two primary ways to connect multiple Targets to a single Controller:
 * **Reflections:** At high SCLK frequencies, traces must be treated as transmission lines to avoid signal reflections.
 * **Power:** Since it uses push-pull CMOS outputs, it generally consumes more power during high-speed switching than I2C's open-drain setup.
 
-Do you need a breakdown of a specific SPI mode for a driver you are writing, or are you comparing these for a hardware selection?
-
----
-<p align="left"><a href="02_I2C.md">← 02_I2C.md</a></p>
-<p align="right" style="margin-top:-2.4em;"><a href="05_UART.md">05_UART.md →</a></p>
