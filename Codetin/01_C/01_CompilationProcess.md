@@ -7,9 +7,28 @@
 
 `CIS_OH` :
 
-Spot on! You've outlined the classic C compilation and linking pipeline—with a special nod to **embedded systems development** given that final `.hex` output.
 
-Here is a quick breakdown of what happens at each exact stage under the hood:
+```text
+       [ main.c ]  ──────────────────> Source Code
+           │
+           ▼  PRE-PROCESSOR (gcc -E / cpp)
+       [ main.i ]  ──────────────────> Preprocessed C Source
+           │
+           ▼  COMPILER (gcc -S / cc1)
+       [ main.s ]  ──────────────────> Assembly Language
+           │
+           ▼  ASSEMBLER (gcc -c / as)
+       [ main.o ]  ──────────────────> Object File (Machine Code)
+           │
+           ▼  LINKER (gcc -T custom_linker.ld / ld)  <-- Custom Linker Script
+       [ main.elf ]  ──────────────────> Linked Binary / Executable
+           │
+           ▼  (objcopy / hex converter)
+       [ main.hex ]  ──────────────────> Intel HEX File (Ready for Microcontroller)
+
+```
+
+
 
 ---
 
@@ -30,7 +49,10 @@ Here is a quick breakdown of what happens at each exact stage under the hood:
 
 ### 4. Object File (`.o`) $\rightarrow$ **Linker** $\rightarrow$ Executable / Binary (`.elf` or `.out`)
 
-* **What happens:** The linker (`ld`) combines your object file(s) with precompiled library code (like standard libraries or startup code), resolves all symbol references, and assigns absolute memory addresses according to a linker script. For desktop apps, this produces an executable; for embedded systems, it typically produces an ELF file.
+* **What happens:** The linker (`ld`) combines your object file(s) with precompiled library code (like standard libraries or startup code), resolves all symbol references, and assigns absolute memory addresses according to a linker script. For desktop apps, this produces an executable; for embedded systems, it typically produces an ELF file.  
+
+* **GCC command:** `gcc main.o -o main.elf`  
+* **GCC command with custom linker file:** `gcc main.o -T custom_linker.ld -o main.elf`  
 
 ### 5. Binary $\rightarrow$ **Objcopy / Hex Converter** $\rightarrow$ Intel HEX File (`.hex`)
 
