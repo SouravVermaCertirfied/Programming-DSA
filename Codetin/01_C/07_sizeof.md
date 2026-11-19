@@ -134,7 +134,8 @@ int main(){
     my_sizeof(ptr);
 
     // called using data type itself
-    my_sizeof(*(int *)0);
+    my_sizeof(*(int *)0);   /*(int *): A type cast that explicitly converts the number 0 into a pointer to an integer (int *).
+                             *( ... ): The dereference operator. It goes to the memory address specified inside the parentheses and fetches whatever value is stored there.*/
     my_sizeof(*(struct car *)0);
 }
 ```

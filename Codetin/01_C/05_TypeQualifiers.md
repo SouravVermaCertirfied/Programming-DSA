@@ -44,7 +44,7 @@ Hence, `const int const * ptr;` will give a syntax error, as both the const try 
 hence it should not optimize it away.
 - It is **guarantee** that the variable should be always read from the assinged memory.
 - It should never be cached.
-- 
+
 ```c
 volatile int flag = 0;
 
@@ -59,6 +59,7 @@ void wait_for_flag() {
 ## 3. `restrict`
 Using this keyword the developer tells the compiler that : 
 >**“During this pointer’s lifetime, the object it points to will only be accessed through this pointer (and not through any other pointer).”**
+- `restrict` is used only with pointers.
 - This lets the compiler safely **assume** no aliasing, so it can reorder or vectorize memory operations.
 - If you promise no aliasing using `restrict` but your pointers do alias, your program may behave unpredictably.  
 - Is used only with pointers.

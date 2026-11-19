@@ -58,5 +58,37 @@ int main() {
 
 ```
 ---
-<p align="left"><a href="02_DataTypes.md">← 02_DataTypes.md</a></p>
-<p align="right" style="margin-top:-2.4em;"><a href="03_MemoryAllocationOfC.md">03_MemoryAllocationOfC.md →</a></p>
+### FAQ: How do you detect endianess in an unknown machine ?
+
+Here is a structured, i-ready answer broken down exactly that way:
+
+> "In embedded systems, because hardware endianness is fixed and never changes at execution, the best approach is a **compile-time check** using preprocessor macros like `#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__` to avoid wasting runtime CPU cycles.
+> However, if it *must* be detected dynamically at **runtime**, here are two standard methods:
+> ### 1. The Pointer Casting (Aliasing) Method
+> 
+> 
+> Cast a multi-byte integer’s address to a byte pointer and inspect the first byte:
+> ```c
+> unsigned int n = 1;
+> bool is_little = (*(unsigned char*)&n == 1);
+> 
+> ```
+> 
+> 
+> *(Note: This is concise and widely used, though strictly speaking, it violates C's strict-aliasing rules).*
+> ### 2. The Union Method
+> 
+> 
+> Use a union to share memory between an integer and a byte array, which provides a safer, standards-compliant way to inspect raw bytes without strict-aliasing issues:
+> ```c
+> union {
+>     unsigned int i;
+>     unsigned char c[sizeof(unsigned int)];
+> } u = { .i = 1 };
+> 
+> bool is_little = (u.c[0] == 1);
+> ```"
+> 
+> ```
+> 
+>

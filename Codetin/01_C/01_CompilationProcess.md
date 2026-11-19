@@ -11,16 +11,16 @@
 ```text
        [ main.c ]  ──────────────────> Source Code
            │
-           ▼  PRE-PROCESSOR (gcc -E / cpp)
+           ▼  PRE-PROCESSOR 
        [ main.i ]  ──────────────────> Preprocessed C Source
            │
-           ▼  COMPILER (gcc -S / cc1)
+           ▼  COMPILER 
        [ main.s ]  ──────────────────> Assembly Language
            │
-           ▼  ASSEMBLER (gcc -c / as)
+           ▼  ASSEMBLER 
        [ main.o ]  ──────────────────> Object File (Machine Code)
            │
-           ▼  LINKER (gcc -T custom_linker.ld / ld)  <-- Custom Linker Script
+           ▼  LINKER 
        [ main.elf ]  ──────────────────> Linked Binary / Executable
            │
            ▼  (objcopy / hex converter)
