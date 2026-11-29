@@ -58,5 +58,35 @@ This tests your understanding of pointer constness syntax applied to qualifiers:
 2. **Volatile pointer (`int * volatile p`):** The data being pointed to is standard, but the pointer *itself* is volatile (e.g., a hardware pointer register that changes address unexpectedly).
 3. **Volatile pointer to volatile (`volatile int * volatile p`):** Both the data and the pointer address can change unexpectedly.
 
+---
+## Write mimimal c code to add 2 atomic ints and store the increase the result of that value in the 3rd variable
 
 
+```c
+#include <stdatomic.h>
+#include <stdio.h>
+
+int main(void) {
+    atomic_int a = 10;
+    atomic_int b = 20;
+    atomic_int c = 5;
+
+    int sum = atomic_load(&a) + atomic_load(&b);
+    atomic_fetch_add(&c, sum);
+
+    printf("%d\n", atomic_load(&c)); // 35
+    return 0;
+}
+
+```
+
+`atomic_load` reads `a` and `b` safely, and `atomic_fetch_add(&c, sum)` atomically increases `c` by their sum.
+
+### So whole fetch of 2 variables , adding to 3rd is a single operation ?
+**No—it is three separate atomic operations, not one.**
+
+1. `atomic_load(&a)` reads `a` atomically.
+2. `atomic_load(&b)` reads `b` atomically. *(The CPU can even run #1 and #2 in either order or concurrently, and another thread may modify `a` or `b` between those loads and the addition.)*
+3. `atomic_fetch_add(&c, sum)` atomically adds the computed `sum` into `c`.
+
+Hardware atomics only guarantee individual operations on **one** memory location at a time—not a multi-variable read-add-write across three separate variables as a single transaction. If you need a consistent snapshot across multiple variables without races, you typically use a mutex/lock or a compare-and-swap (`atomic_compare_exchange_weak`) loop depending on what invariant you're protecting.
