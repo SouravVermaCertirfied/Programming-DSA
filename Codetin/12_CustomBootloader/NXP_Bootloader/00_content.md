@@ -3,7 +3,7 @@
 1. **Startup & reset flow:** Trace what runs from reset vector to `main()`, how clock/watchdog/stack setup happens early, and how control jumps from bootloader to the application (and back).
 2. **Memory map & linker script:** Understand flash partitions (bootloader, active app, inactive/OTA slot, metadata/headers) and vector table relocation. If you can read a `.ld` file and `.map` file comfortably, half the mystery disappears.
 3. **Flashing & diagnostics basics:** Learn how firmware packages are transferred and validated—commonly over CAN/CAN-FD or Ethernet using UDS services (like session control, routine control, and transfer data), plus rollback/fail-safe logic.
-4. **Secure Boot handshake:** Connect your Bosch HSM experience to how the bootloader requests verification of the application image before jumping to it.
+4. **Secure Boot handshake:** Connect your HSM experience to how the bootloader requests verification of the application image before jumping to it.
 
 ### Practical Way to Build Confidence This Week
 
