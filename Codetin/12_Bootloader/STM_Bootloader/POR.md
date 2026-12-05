@@ -39,4 +39,4 @@ When an **STM32F4xx** microcontroller experiences a **Power-On Reset (POR)**, ha
 
 ### 6. Jump to `main()`
 
-* Execution branches to `main()`, where your application code (and any custom PLL/high-speed clock configuration) takes over.
+* Execution branches to `main()`, where your application code (and any custom PLL/high-speed clock configuration) takes over. 
