@@ -1,3 +1,5 @@
+# How Jump to application works in Bootloader
+
 In C on an ARM Cortex-M microcontroller, `app_reset_handler()` compiles into a **branch instruction** (`BLX` or `BX`) that loads the target address into the **Program Counter (`PC`)**, causing the CPU to start fetching instructions from the application's `Reset_Handler`.
 
 ### How Those Two Lines Actually Execute
