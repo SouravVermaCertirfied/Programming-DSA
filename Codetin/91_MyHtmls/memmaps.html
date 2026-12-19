@@ -1,0 +1,2342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARM Cortex-M Build, HexView &amp; Physical MCU Visualizer</title>
+  <style>
+    :root {
+      --bg-app: #f3f6fa;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-code: #f9fbfe;
+      --bg-code-elev: #eef3f9;
+      --bg-gutter: #eef2f7;
+      --border: #d8e1ec;
+      --border-strong: #b8c7da;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-soft: #64748b;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-border: #93c5fd;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --cyan: #0284c7;
+      --cyan-soft: #f0f9ff;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --radius-lg: 12px;
+      --radius-sm: 6px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      max-width: 2300px;
+      margin: 0 auto;
+      padding: 10px 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    /* Header */
+    .top-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 9px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .chip-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #bfdbfe;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-soft);
+      margin: 1px 0 0;
+    }
+
+    .controls-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button, select {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    button {
+      height: 29px;
+      padding: 0 10px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: #94a3b8;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+
+    button.active-toggle {
+      background: var(--ok-soft);
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    button.muted-toggle {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #475569;
+    }
+
+    .control-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 7px;
+      height: 29px;
+    }
+
+    select {
+      height: 23px;
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #ffffff;
+    }
+
+    .speech-badge {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .speech-READY { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .speech-SPEAKING { background: #ecfdf5; color: #047857; border-color: #6ee7b7; animation: pulseBadge 1.4s infinite; }
+    .speech-COMPLETED { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+    .speech-MUTED { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+
+    @keyframes pulseBadge {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
+    }
+
+    /* Step Strip */
+    .step-strip-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-counter {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .step-strip {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+      flex: 1;
+    }
+
+    .step-pill {
+      flex-shrink: 0;
+      height: 26px;
+      padding: 0 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .step-pill:hover {
+      border-color: var(--accent-border);
+      color: var(--text-main);
+    }
+
+    .step-pill.is-current {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+
+    .step-pill.is-visited:not(.is-current) {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      color: #166534;
+    }
+
+    /* Lecturer Narration */
+    .narration-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 9px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .narration-main {
+      flex: 1 1 620px;
+    }
+
+    .narration-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .step-heading {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .tag-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+    }
+
+    .tag-phase { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+    .tag-section { background: var(--purple-soft); color: #5b21b6; border-color: #ddd6fe; }
+    .tag-addr { background: var(--cyan-soft); color: #0369a1; border-color: #bae6fd; }
+    .tag-hex { background: var(--amber-soft); color: #b45309; border-color: #fde68a; }
+
+    .narration-text {
+      margin: 0;
+      font-size: 12.5px;
+      color: #1e293b;
+      line-height: 1.52;
+    }
+
+    /* 5-Column Grid */
+    .five-col-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 1.4fr) minmax(185px, 0.68fr) minmax(320px, 1.32fr) minmax(215px, 0.76fr) minmax(280px, 1.15fr);
+      gap: 9px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1640px) {
+      .five-col-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 1020px) {
+      .five-col-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .col-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 620px;
+    }
+
+    .col-card.slim-tall {
+      min-height: 700px;
+    }
+
+    .col-header {
+      padding: 8px 11px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .col-title {
+      font-size: 12px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .col-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-soft);
+    }
+
+    /* Col 1: Light Code Editor */
+    .editor-shell {
+      background: var(--bg-code);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .editor-top {
+      background: var(--bg-code-elev);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .win-dots {
+      display: flex;
+      gap: 5px;
+      padding-bottom: 6px;
+      flex-shrink: 0;
+    }
+
+    .win-dot { width: 9px; height: 9px; border-radius: 50%; }
+    .dot-r { background: #f87171; }
+    .dot-y { background: #fbbf24; }
+    .dot-g { background: #34d399; }
+
+    .file-tabs {
+      display: flex;
+      gap: 3px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex: 1;
+    }
+
+    .file-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      color: #475569;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      height: 25px;
+      padding: 0 8px;
+      border-radius: 6px 6px 0 0;
+      white-space: nowrap;
+    }
+
+    .file-tab:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.7);
+      color: #0f172a;
+    }
+
+    .file-tab.active {
+      background: var(--bg-code);
+      color: #0f172a;
+      border-color: var(--border);
+    }
+
+    .file-tab.has-step::after {
+      content: "•";
+      color: var(--accent);
+      margin-left: 4px;
+    }
+
+    .code-lines {
+      padding: 5px 0;
+      font-family: var(--font-mono);
+      font-size: 10.8px;
+      line-height: 1.5;
+      overflow-x: auto;
+      flex: 1;
+    }
+
+    .code-line {
+      display: flex;
+      align-items: center;
+      padding: 1.5px 8px 1.5px 0;
+      min-height: 22px;
+      border-left: 3px solid transparent;
+      transition: background 0.14s ease;
+    }
+
+    .code-line.clickable-symbol { cursor: pointer; }
+    .code-line.clickable-symbol:hover { background: rgba(37, 99, 235, 0.07); }
+    .code-line.active-line {
+      background: #dbeafe;
+      border-left-color: #2563eb;
+    }
+
+    .line-num {
+      width: 28px;
+      text-align: right;
+      padding-right: 7px;
+      color: #64748b;
+      background: var(--bg-gutter);
+      user-select: none;
+      flex-shrink: 0;
+      font-size: 9.8px;
+      border-right: 1px solid #e2e8f0;
+    }
+
+    .line-code {
+      flex: 1;
+      padding-left: 7px;
+      white-space: pre;
+      color: #0f172a;
+    }
+
+    .sym-badge {
+      font-family: var(--font-sans);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-left: 6px;
+      background: #e2e8f0;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .code-line.active-line .sym-badge {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+
+    .kw { color: #7c3aed; font-weight: 600; }
+    .ty { color: #0369a1; font-weight: 600; }
+    .num { color: #b45309; }
+    .str { color: #047857; }
+    .cm { color: #64748b; font-style: italic; }
+
+    .editor-status {
+      background: var(--bg-code-elev);
+      border-top: 1px solid var(--border);
+      padding: 5px 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Col 2: Slimmer, taller Build Tools & .O */
+    .col-body {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1;
+    }
+
+    .tool-box {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: all 0.14s ease;
+    }
+
+    .tool-box.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+    }
+
+    .tool-cmd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .tool-role {
+      font-size: 9.8px;
+      color: var(--text-soft);
+      line-height: 1.3;
+    }
+
+    .obj-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .obj-card {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      border-radius: var(--radius-sm);
+      padding: 6px 7px;
+      transition: all 0.14s ease;
+    }
+
+    .obj-card.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+    }
+
+    .obj-name {
+      font-family: var(--font-mono);
+      font-size: 10.2px;
+      font-weight: 700;
+    }
+
+    .obj-meta {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-soft);
+      margin-top: 1px;
+    }
+
+    .entry-callout {
+      margin-top: auto;
+      border: 1px dashed #93c5fd;
+      background: #f8faff;
+      border-radius: var(--radius-sm);
+      padding: 7px 8px;
+      font-size: 10px;
+    }
+
+    .entry-callout.active {
+      border-style: solid;
+      border-color: var(--ok);
+      background: var(--ok-soft);
+    }
+
+    /* Col 3: Light Linker Script + Rule Pills */
+    .ld-script-box {
+      background: var(--bg-code);
+      color: #0f172a;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      font-family: var(--font-mono);
+      font-size: 9.8px;
+      line-height: 1.45;
+      overflow-x: auto;
+    }
+
+    .ld-line {
+      padding: 1.5px 4px;
+      border-radius: 3px;
+      white-space: pre;
+    }
+
+    .ld-line.active-ld-line {
+      background: #ede9fe;
+      color: #4c1d95;
+      font-weight: 700;
+    }
+
+    .ld-rule {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 5px 7px;
+      transition: all 0.14s ease;
+    }
+
+    .ld-rule.active {
+      background: var(--purple-soft);
+      border-color: var(--purple);
+      box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.13);
+    }
+
+    .ld-rule-hdr {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .sym-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3.5px;
+      margin-top: 4px;
+    }
+
+    .sym-pill {
+      font-family: var(--font-mono);
+      font-size: 9.2px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #64748b;
+    }
+
+    .sym-pill.placed {
+      background: var(--ok-soft);
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    .sym-pill.current {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Col 4: Slimmer, taller Light HexView */
+    .hex-window {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      background: var(--bg-code);
+      color: #0f172a;
+    }
+
+    .hex-toolbar {
+      background: var(--bg-code-elev);
+      border-bottom: 1px solid var(--border);
+      padding: 5px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+
+    .hex-col-hdr {
+      display: grid;
+      grid-template-columns: 62px 1fr 48px;
+      gap: 4px;
+      padding: 4px 7px;
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--text-soft);
+    }
+
+    .hex-rows {
+      padding: 6px 7px;
+      font-family: var(--font-mono);
+      font-size: 9.6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .hex-row {
+      display: grid;
+      grid-template-columns: 62px 1fr 48px;
+      gap: 4px;
+      align-items: center;
+      padding: 5px 5px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+
+    .hex-row.active-row {
+      border-color: #d97706;
+      background: #fffbeb;
+    }
+
+    .hex-addr { color: #0369a1; font-weight: 600; font-size: 9px; }
+
+    .hex-bytes {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      align-items: center;
+    }
+
+    .hb {
+      padding: 1px 2px;
+      border-radius: 3px;
+      color: #334155;
+    }
+
+    .hb.span-hl {
+      background: #f59e0b;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .hb.span-sub {
+      background: #e0f2fe;
+      color: #0369a1;
+      border: 1px solid #7dd3fc;
+    }
+
+    .hex-ascii { color: #047857; text-align: right; white-space: nowrap; font-size: 9px; }
+
+    .hex-span-legend {
+      margin: 4px 7px 0;
+      padding: 6px 7px;
+      border-radius: var(--radius-sm);
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: #92400e;
+    }
+
+    .hex-note {
+      margin: auto 7px 8px;
+      padding: 7px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      line-height: 1.42;
+      color: #1e293b;
+    }
+
+    .hex-note.no-hex {
+      border-color: #f59e0b;
+      background: #fffbeb;
+      color: #78350f;
+    }
+
+    /* Col 5: Light MCU Die */
+    .mcu-die {
+      border: 2px solid #94a3b8;
+      border-radius: 10px;
+      background: #f8fafc;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .mcu-region {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      padding: 5px 7px;
+      transition: all 0.14s ease;
+    }
+
+    .mcu-region.active-region {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .reg-title {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .reg-slots {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-top: 4px;
+    }
+
+    .reg-slot {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+    }
+
+    .reg-slot.active-slot {
+      background: #059669;
+      border-color: #059669;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .reg-slot.populated {
+      background: #ecfdf5;
+      border-color: #6ee7b7;
+      color: #065f46;
+    }
+
+    /* Slow Traceable Flying Badge */
+    .flying-token {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #1d4ed8;
+      color: #ffffff;
+      border: 1.5px solid #93c5fd;
+      box-shadow: 0 12px 28px rgba(29, 78, 216, 0.35), 0 0 0 4px rgba(59, 130, 246, 0.16);
+      opacity: 0;
+      transform: translate3d(0, 0, 0) scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <div id="flyingToken" class="flying-token"></div>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="chip-badge">M4</div>
+        <div>
+          <h1 class="brand-title">ARM Cortex-M Build, HexView &amp; Physical MCU Visualizer</h1>
+          <p class="brand-sub">Synchronized narration, highlights, linker rules, hex breakdown, and slow MCU float path.</p>
+        </div>
+      </div>
+
+      <div class="controls-cluster">
+        <button id="btnPrev" title="Previous Step">◀ Prev</button>
+        <button id="btnAuto" class="primary" title="Auto Animate All Steps">▶ Auto Animate All</button>
+        <button id="btnNext" title="Next Step">Next ▶</button>
+        <button id="btnReset" title="Reset to Step 1">↺ Reset</button>
+
+        <label class="control-label" for="pauseSelect">
+          Pause After Speech
+          <select id="pauseSelect">
+            <option value="400">0.4s</option>
+            <option value="900" selected>0.9s</option>
+            <option value="1500">1.5s</option>
+            <option value="2500">2.5s</option>
+          </select>
+        </label>
+
+        <button id="btnVoice" class="active-toggle" title="Toggle Classroom Voice Narration">🔊 Voice: ON</button>
+        <span id="speechBadge" class="speech-badge speech-READY">READY</span>
+      </div>
+    </header>
+
+    <nav class="step-strip-wrap" aria-label="Animation Steps">
+      <span id="stepCounter" class="step-counter">Step 1 / 19</span>
+      <div id="stepStrip" class="step-strip"></div>
+    </nav>
+
+    <section class="narration-card" aria-live="polite">
+      <div class="narration-main">
+        <div class="narration-meta">
+          <span id="tagPhase" class="tag-chip tag-phase"></span>
+          <span id="stepHeading" class="step-heading"></span>
+          <span id="tagSection" class="tag-chip tag-section"></span>
+          <span id="tagAddr" class="tag-chip tag-addr"></span>
+          <span id="tagHex" class="tag-chip tag-hex"></span>
+        </div>
+        <p id="narrationText" class="narration-text"></p>
+      </div>
+      <div class="narration-actions">
+        <button id="btnReplaySpeech" title="Replay Current Step Narration">↻ Speak Again</button>
+      </div>
+    </section>
+
+    <main class="five-col-grid">
+      <!-- Column 1: Project Files -->
+      <section class="col-card" id="colEditor">
+        <div class="col-header">
+          <h2 class="col-title">1. Project Files</h2>
+          <span class="col-sub">Source Editor</span>
+        </div>
+        <div class="editor-shell">
+          <div class="editor-top">
+            <div class="win-dots" aria-hidden="true">
+              <span class="win-dot dot-r"></span>
+              <span class="win-dot dot-y"></span>
+              <span class="win-dot dot-g"></span>
+            </div>
+            <div id="fileTabs" class="file-tabs"></div>
+          </div>
+          <div id="codeLines" class="code-lines"></div>
+          <div class="editor-status">
+            <span id="editorFileInfo">mango.c · C11</span>
+            <span>Click symbol line to jump</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 2: Slimmer, Taller Build Tools & .O -->
+      <section class="col-card slim-tall" id="colBuild">
+        <div class="col-header">
+          <h2 class="col-title">2. Build &amp; .O</h2>
+          <span class="col-sub">Tools</span>
+        </div>
+        <div class="col-body">
+          <div class="tool-box" data-tool="gcc">
+            <div class="tool-cmd">arm-none-eabi-gcc -c</div>
+            <div class="tool-role">Compiles C &amp; ASM into ELF objects</div>
+          </div>
+          <div class="tool-box" data-tool="ld">
+            <div class="tool-cmd">arm-none-eabi-ld -T</div>
+            <div class="tool-role">Maps VMA &amp; LMA using cortex_m.ld</div>
+          </div>
+          <div class="tool-box" data-tool="objcopy">
+            <div class="tool-cmd">arm-none-eabi-objcopy</div>
+            <div class="tool-role">Writes loadable bytes to firmware.hex</div>
+          </div>
+
+          <div class="obj-stack">
+            <div class="obj-card" data-obj="mango.o">
+              <div class="obj-name">mango.o</div>
+              <div class="obj-meta">.text .rodata .data .bss</div>
+            </div>
+            <div class="obj-card" data-obj="cherry.o">
+              <div class="obj-name">cherry.o</div>
+              <div class="obj-meta">.text (cherry_mix)</div>
+            </div>
+            <div class="obj-card" data-obj="peach.o">
+              <div class="obj-name">peach.o</div>
+              <div class="obj-meta">.isr_vector peach_reset</div>
+            </div>
+            <div class="obj-card" data-obj="plum.o">
+              <div class="obj-name">plum.o</div>
+              <div class="obj-meta">pre-built plum_pack + plum_table</div>
+            </div>
+          </div>
+
+          <div id="resetEntryBox" class="entry-callout">
+            <strong>Entry:</strong> <span style="font-family:var(--font-mono)">peach_reset</span>
+            <div style="color:var(--text-soft);margin-top:2px;">
+              Copies <code>.data</code>, clears <code>.bss</code>, enters <code>mango_start()</code>.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 3: Linker Script (cortex_m.ld) -->
+      <section class="col-card" id="colLinker">
+        <div class="col-header">
+          <h2 class="col-title">3. Linker (cortex_m.ld)</h2>
+          <span class="col-sub">Script &amp; Sections</span>
+        </div>
+        <div class="col-body">
+          <div id="ldScriptView" class="ld-script-box"></div>
+
+          <div class="ld-rule" data-ld="vector">
+            <div class="ld-rule-hdr">
+              <span>.isr_vector &gt; FLASH</span>
+              <span>0x08000000</span>
+            </div>
+            <div class="sym-pills" data-rule-pills="vector"></div>
+          </div>
+
+          <div class="ld-rule" data-ld="text_rodata">
+            <div class="ld-rule-hdr">
+              <span>.text &amp; .rodata &gt; FLASH</span>
+              <span>0x08000120+</span>
+            </div>
+            <div class="sym-pills" data-rule-pills="text_rodata"></div>
+          </div>
+
+          <div class="ld-rule" data-ld="data">
+            <div class="ld-rule-hdr">
+              <span>.data &gt; SRAM AT&gt; FLASH</span>
+              <span>0x20000000</span>
+            </div>
+            <div class="sym-pills" data-rule-pills="data"></div>
+          </div>
+
+          <div class="ld-rule" data-ld="bss">
+            <div class="ld-rule-hdr">
+              <span>.bss &gt; SRAM (NOLOAD)</span>
+              <span>0x20000010+</span>
+            </div>
+            <div class="sym-pills" data-rule-pills="bss"></div>
+          </div>
+
+          <div class="ld-rule" data-ld="stack">
+            <div class="ld-rule-hdr">
+              <span>_estack = ORIGIN(SRAM) + LENGTH(SRAM)</span>
+              <span>0x20002000</span>
+            </div>
+            <div class="sym-pills" data-rule-pills="stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 4: Slimmer, Taller HexView -->
+      <section class="col-card slim-tall" id="colHex">
+        <div class="col-header">
+          <h2 class="col-title">4. HexView</h2>
+          <span class="col-sub">firmware.hex</span>
+        </div>
+        <div class="hex-window">
+          <div class="hex-toolbar">
+            <span>FLASH IMAGE</span>
+            <span>16B · ASCII</span>
+          </div>
+          <div class="hex-col-hdr">
+            <span>ADDR</span>
+            <span>HEX BYTES</span>
+            <span style="text-align:right">ASCII</span>
+          </div>
+          <div id="hexRows" class="hex-rows"></div>
+          <div id="hexSpanLegend" class="hex-span-legend"></div>
+          <div id="hexNote" class="hex-note"></div>
+        </div>
+      </section>
+
+      <!-- Column 5: MCU Die & Regions -->
+      <section class="col-card" id="colMcu">
+        <div class="col-header">
+          <h2 class="col-title">5. Cortex-M Memory &amp; Regs</h2>
+          <span class="col-sub">MCU Die</span>
+        </div>
+        <div class="col-body">
+          <div class="mcu-die">
+            <div class="mcu-region" data-region="vector">
+              <div class="reg-title">
+                <span>Vector Table (.isr_vector)</span>
+                <span>0x08000000</span>
+              </div>
+              <div class="reg-slots">
+                <span class="reg-slot" data-slot="msp_init">MSP Init (_estack)</span>
+                <span class="reg-slot" data-slot="vec_reset">Reset</span>
+                <span class="reg-slot" data-slot="vec_nmi">NMI</span>
+                <span class="reg-slot" data-slot="vec_hf">HardFault</span>
+              </div>
+            </div>
+
+            <div class="mcu-region" data-region="flash">
+              <div class="reg-title">
+                <span>Flash (.text &amp; .rodata)</span>
+                <span>0x08000120+</span>
+              </div>
+              <div class="reg-slots">
+                <span class="reg-slot" data-slot="fn_reset">peach_reset()</span>
+                <span class="reg-slot" data-slot="fn_main">mango_start()</span>
+                <span class="reg-slot" data-slot="fn_helper">cherry_mix()</span>
+                <span class="reg-slot" data-slot="fn_fir">plum_pack()</span>
+                <span class="reg-slot" data-slot="ro_fw">MANGO_TAG[]</span>
+                <span class="reg-slot" data-slot="ro_taps">plum_table[]</span>
+              </div>
+            </div>
+
+            <div class="mcu-region" data-region="sram_static">
+              <div class="reg-title">
+                <span>SRAM (.data &amp; .bss)</span>
+                <span>0x20000000+</span>
+              </div>
+              <div class="reg-slots">
+                <span class="reg-slot" data-slot="g_mode">mango_seed = 0xA5</span>
+                <span class="reg-slot" data-slot="s_file_init">mango_offset = 0x10</span>
+                <span class="reg-slot" data-slot="s_fn_init">mango_basket = 0x01</span>
+                <span class="reg-slot" data-slot="g_boot">mango_flag = 0</span>
+                <span class="reg-slot" data-slot="g_rx">mango_tray[8] = 0</span>
+                <span class="reg-slot" data-slot="s_file_bss">mango_tally = 0</span>
+                <span class="reg-slot" data-slot="s_fn_bss">mango_last = 0</span>
+              </div>
+            </div>
+
+            <div class="mcu-region" data-region="stack">
+              <div class="reg-title">
+                <span>SRAM Stack (MSP ↓)</span>
+                <span>0x20002000</span>
+              </div>
+              <div class="reg-slots">
+                <span class="reg-slot" data-slot="local_adc">mango_cup (mango.c)</span>
+                <span class="reg-slot" data-slot="local_tmp">cherry_cup (cherry.c)</span>
+              </div>
+            </div>
+
+            <div class="mcu-region" data-region="periph">
+              <div class="reg-title">
+                <span>MCU &amp; Core Regs</span>
+                <span>0x40020000 / E000E000</span>
+              </div>
+              <div class="reg-slots">
+                <span class="reg-slot" data-slot="gpioa_odr">GPIOA_ODR @ 0x40020014</span>
+                <span class="reg-slot" data-slot="spi1_dr">SPI1_DR @ 0x4001300C</span>
+                <span class="reg-slot" data-slot="nvic_iser0">NVIC_ISER0 @ 0xE000E100</span>
+                <span class="reg-slot" data-slot="scb_vtor">SCB_VTOR @ 0xE000ED08</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const PROJECT_FILES = {
+      "mango.c": {
+        lang: "C11",
+        lines: [
+          { text: '/* Mango application module for Cortex-M4 */', symId: null },
+          { text: '#include "mango.h"', symId: null },
+          { text: '#include "cherry.h"', symId: null },
+          { text: '', symId: null },
+          { text: 'const char MANGO_TAG[] = "v1.4";        // Placed in .rodata (Flash)', symId: "ro_fw", badge: ".rodata" },
+          { text: 'uint32_t mango_seed = 0xA5u;           // Initialized global -> .data', symId: "g_mode", badge: ".data" },
+          { text: 'uint32_t mango_flag = 0u;            // Zero-init global -> .bss', symId: "g_boot", badge: ".bss" },
+          { text: 'uint8_t mango_tray[8];               // Uninit global array -> .bss', symId: "g_rx", badge: ".bss" },
+          { text: 'static uint16_t mango_offset = 0x10u;  // File static (.data)', symId: "s_file_init", badge: "static .data" },
+          { text: 'static uint32_t mango_tally;         // File static (.bss)', symId: "s_file_bss", badge: "static .bss" },
+          { text: '', symId: null },
+          { text: 'int mango_start(void) {', symId: "fn_main", badge: ".text" },
+          { text: '  static uint32_t mango_basket = 1u;   // Local static (.data)', symId: "s_fn_init", badge: "fn static .data" },
+          { text: '  static uint16_t mango_last;        // Local static (.bss)', symId: "s_fn_bss", badge: "fn static .bss" },
+          { text: '  volatile uint16_t mango_cup = 0x03E8u; /* Stack variable */', symId: "local_adc", badge: "stack" },
+          { text: '  uint16_t plum_out = (uint16_t)plum_pack((int16_t)mango_cup);', symId: "fn_fir", badge: "plum.o" },
+          { text: '  uint16_t cherry_out = cherry_mix(plum_out);', symId: "fn_helper", badge: "cherry.o" },
+          { text: '  GPIOA_ODR = cherry_out;              // Write GPIO output register', symId: "gpioa_odr", badge: "MMIO" },
+          { text: '  SPI1_DR = (uint16_t)mango_basket;    // Write SPI data register', symId: "spi1_dr", badge: "MMIO" },
+          { text: '  NVIC_ISER0 = (1u << 6);            // Enable IRQ #6 in NVIC', symId: "nvic_iser0", badge: "SCS" },
+          { text: '  SCB_VTOR = 0x08000000u;            // Confirm vector table base', symId: "scb_vtor", badge: "SCS" },
+          { text: '  return 0;', symId: null },
+          { text: '}', symId: null }
+        ]
+      },
+      "mango.h": {
+        lang: "C Header",
+        lines: [
+          { text: '#ifndef MANGO_H', symId: null },
+          { text: '#define MANGO_H', symId: null },
+          { text: '', symId: null },
+          { text: '#include <stdint.h>', symId: null },
+          { text: '', symId: null },
+          { text: '/* Peripheral & Cortex-M System Control Block register definitions */', symId: null },
+          { text: '#define GPIOA_ODR   (*(volatile uint32_t *)0x40020014u)', symId: "gpioa_odr", badge: "MMIO" },
+          { text: '#define SPI1_DR     (*(volatile uint32_t *)0x4001300Cu)', symId: "spi1_dr", badge: "MMIO" },
+          { text: '#define NVIC_ISER0  (*(volatile uint32_t *)0xE000E100u)', symId: "nvic_iser0", badge: "Core Reg" },
+          { text: '#define SCB_VTOR    (*(volatile uint32_t *)0xE000ED08u)', symId: "scb_vtor", badge: "Core Reg" },
+          { text: '', symId: null },
+          { text: 'int16_t plum_pack(int16_t value); /* Provided by plum.o */', symId: "fn_fir", badge: "extern" },
+          { text: '', symId: null },
+          { text: '#endif /* MANGO_H */', symId: null }
+        ]
+      },
+      "cherry.c": {
+        lang: "C11",
+        lines: [
+          { text: '/* Cherry helper module */', symId: null },
+          { text: '#include "cherry.h"', symId: null },
+          { text: '', symId: null },
+          { text: 'uint16_t cherry_mix(uint16_t item) {', symId: "fn_helper", badge: ".text" },
+          { text: '  volatile uint16_t cherry_cup = (uint16_t)(item + 4u); /* Stack frame */', symId: "local_tmp", badge: "stack" },
+          { text: '  return cherry_cup;', symId: null },
+          { text: '}', symId: null }
+        ]
+      },
+      "cherry.h": {
+        lang: "C Header",
+        lines: [
+          { text: '#ifndef CHERRY_H', symId: null },
+          { text: '#define CHERRY_H', symId: null },
+          { text: '', symId: null },
+          { text: '#include <stdint.h>', symId: null },
+          { text: 'uint16_t cherry_mix(uint16_t item);', symId: "fn_helper", badge: "decl" },
+          { text: '', symId: null },
+          { text: '#endif /* CHERRY_H */', symId: null }
+        ]
+      },
+      "peach.s": {
+        lang: "ARM ASM",
+        lines: [
+          { text: '@ Peach startup: Cortex-M4 Vector Table and Reset Handler', symId: null },
+          { text: '.syntax unified', symId: null },
+          { text: '.cpu cortex-m4', symId: null },
+          { text: '.thumb', symId: null },
+          { text: '', symId: null },
+          { text: '.section .isr_vector, "a", %progbits', symId: "vec_stack_nmi", badge: "vector" },
+          { text: '  .word _estack            @ 0x08000000: Initial MSP', symId: "vec_stack_nmi", badge: "MSP" },
+          { text: '  .word peach_reset        @ 0x08000004: Reset vector', symId: "vec_stack_nmi", badge: "Reset" },
+          { text: '  .word NMI_Handler        @ 0x08000008: NMI vector', symId: "vec_stack_nmi", badge: "NMI" },
+          { text: '  .word HardFault_Handler  @ 0x0800000C: HardFault vector', symId: "vec_stack_nmi", badge: "HardFault" },
+          { text: '', symId: null },
+          { text: '.section .text.peach_reset, "ax", %progbits', symId: null },
+          { text: '.type peach_reset, %function', symId: null },
+          { text: 'peach_reset:', symId: "fn_reset", badge: "entry" },
+          { text: '  bl mango_start           @ Jump to mango.c mango_start()', symId: "fn_main", badge: "call mango_start" },
+          { text: '  b .', symId: null }
+        ]
+      },
+      "plum.o": {
+        lang: "Pre-built ELF",
+        lines: [
+          { text: '; Pre-compiled object symbols from plum.o (ELF32 ARM)', symId: null },
+          { text: '.section .rodata', symId: null },
+          { text: 'plum_table: .hword 0x0010, 0x0020, 0x0030, 0x0010  ; Constant table', symId: "ro_taps", badge: ".rodata" },
+          { text: '.section .text.plum_pack', symId: null },
+          { text: 'plum_pack: @ int16_t plum_pack(int16_t value) -> Thumb code', symId: "fn_fir", badge: ".text" }
+        ]
+      }
+    };
+
+    const LD_SCRIPT_LINES = [
+      { text: 'MEMORY { FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 256K; SRAM (rwx) : ORIGIN = 0x20000000, LENGTH = 8K; }', rule: null },
+      { text: '_estack = ORIGIN(SRAM) + LENGTH(SRAM); /* 0x20002000 */', rule: "stack" },
+      { text: 'SECTIONS {', rule: null },
+      { text: '  .isr_vector : { KEEP(*(.isr_vector)) } > FLASH', rule: "vector" },
+      { text: '  .text : { *(.text*) } > FLASH', rule: "text_rodata" },
+      { text: '  .rodata : { *(.rodata*) } > FLASH', rule: "text_rodata" },
+      { text: '  _sidata = LOADADDR(.data);', rule: "data" },
+      { text: '  .data : { _sdata = .; *(.data*) _edata = .; } > SRAM AT> FLASH', rule: "data" },
+      { text: '  .bss (NOLOAD) : { _sbss = .; *(.bss*) *(COMMON) _ebss = .; } > SRAM', rule: "bss" },
+      { text: '}', rule: null }
+    ];
+
+    const HEX_ROWS = [
+      {
+        id: "h_vec",
+        addr: "0x08000000",
+        bytes: ["00", "20", "00", "20", "21", "01", "00", "08", "25", "01", "00", "08", "27", "01", "00", "08"],
+        ascii: ". . ! . % . ' ."
+      },
+      {
+        id: "h_txt",
+        addr: "0x08000120",
+        bytes: ["10", "B5", "04", "48", "00", "68", "18", "44", "08", "60", "10", "BD", "76", "31", "2E", "34"],
+        ascii: "...H.h.D.`..v1.4"
+      },
+      {
+        id: "h_data_ro",
+        addr: "0x08000130",
+        bytes: ["10", "00", "20", "00", "30", "00", "10", "00", "A5", "00", "00", "00", "10", "00", "01", "00"],
+        ascii: ".. . 0. ......."
+      }
+    ];
+
+    /**
+     * Step sequence ordered strictly by the requested narrative flow:
+     * 1-3: MCU memory areas & registers first (highlighted as narrated)
+     * 4-7: Project file structure & contents of each file
+     * 8-10: Toolchain & linker script rules (VMA/LMA and where each section sits)
+     * 11-15: Compile each item into .o, hex structure & byte layout
+     * 16-19: Slow float & settle into MCU memory areas/registers in sync with highlights & narration
+     */
+    const STEPS = [
+      {
+        id: "mcu_flash_vec",
+        phase: "1. MCU Map",
+        title: "MCU Memory Areas: Vector Table & Flash",
+        file: "peach.s",
+        lineIndex: 6,
+        tool: null,
+        obj: null,
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "MCU Memory Map focus: non-volatile Flash at 0x08000000.",
+        hexNote: "First we inspect the microcontroller's memory map before building any code.",
+        hexNoPayload: false,
+        regions: ["vector", "flash"],
+        slots: ["msp_init", "vec_reset", "fn_reset", "fn_main"],
+        flyTarget: "region:vector",
+        tagSection: "Flash & Vectors",
+        tagAddr: "0x08000000+",
+        tagHex: "MCU Map",
+        narration: "Let's start with the microcontroller itself. The microcontroller has distinct memory areas and registers. At the bottom of Flash starting at hex 08000000 sits the vector table with the initial stack pointer and reset address, followed by Flash for executable code and constants."
+      },
+      {
+        id: "mcu_sram_stack",
+        phase: "1. MCU Map",
+        title: "MCU Memory Areas: SRAM (.data, .bss) & Stack",
+        file: "mango.c",
+        lineIndex: 5,
+        tool: null,
+        obj: null,
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "MCU Memory Map focus: volatile SRAM at 0x20000000 and stack growing down from _estack.",
+        hexNote: "SRAM holds runtime variables (.data and .bss) and the downward-growing call stack.",
+        hexNoPayload: false,
+        regions: ["sram_static", "stack"],
+        slots: ["g_mode", "g_boot", "local_adc"],
+        flyTarget: "region:sram_static",
+        tagSection: "SRAM & Stack",
+        tagAddr: "0x20000000–2000",
+        tagHex: "MCU Map",
+        narration: "Next in the microcontroller is SRAM starting at hex 20000000. We highlight the SRAM data and BSS region for global and static variables, and above it the stack region where local variables live as functions execute."
+      },
+      {
+        id: "mcu_regs",
+        phase: "1. MCU Map",
+        title: "MCU Memory Areas: Peripheral & Core Registers",
+        file: "mango.h",
+        lineIndex: 6,
+        tool: null,
+        obj: null,
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "MCU Memory Map focus: fixed hardware registers (GPIO, SPI, NVIC, SCB).",
+        hexNote: "Hardware registers are wired to fixed addresses in silicon rather than stored in the hex file.",
+        hexNoPayload: false,
+        regions: ["periph"],
+        slots: ["gpioa_odr", "spi1_dr", "nvic_iser0", "scb_vtor"],
+        flyTarget: "region:periph",
+        tagSection: "MCU Registers",
+        tagAddr: "0x40020014 / E000E000",
+        tagHex: "Hardware Regs",
+        narration: "Finally, we highlight the microcontroller's peripheral and core registers—such as GPIO output, SPI data, NVIC interrupt enable, and the vector table offset register. These live at fixed silicon addresses so software can control hardware directly."
+      },
+      {
+        id: "files_overview",
+        phase: "2. File Structure",
+        title: "Project File Structure: mango, cherry, peach & plum",
+        file: "mango.c",
+        lineIndex: 0,
+        tool: "gcc",
+        obj: "mango.o",
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Project layout: C sources, headers, startup assembly, and pre-built object.",
+        hexNote: "Each file has a clear role before linking combines them into one firmware image.",
+        hexNoPayload: false,
+        regions: ["flash"],
+        slots: ["fn_main"],
+        flyTarget: "obj:mango.o",
+        tagSection: "Project Layout",
+        tagAddr: "6 Project Files",
+        tagHex: "Source & ELF",
+        narration: "Now let's walk through how the project files are structured. We have mango.c and mango.h for the main application and register macros, cherry.c and cherry.h for a helper routine, peach.s for startup assembly and vectors, and plum.o as a pre-built object module."
+      },
+      {
+        id: "content_mango",
+        phase: "3. File Contents",
+        title: "Content of mango.c & mango.h",
+        file: "mango.c",
+        lineIndex: 4,
+        tool: "gcc",
+        obj: "mango.o",
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Inspecting mango.c: MANGO_TAG, mango_seed, mango_flag, statics, mango_start, and registers.",
+        hexNote: "mango.c defines constants, initialized/uninitialized globals, statics, mango_start(), and register writes.",
+        hexNoPayload: false,
+        regions: ["flash", "sram_static", "periph"],
+        slots: ["ro_fw", "g_mode", "g_boot", "fn_main"],
+        flyTarget: "region:flash",
+        tagSection: "mango.c / .h",
+        tagAddr: "App & Reg Macros",
+        tagHex: "Source Walk",
+        narration: "Inside mango.c and mango.h, we declare a constant tag MANGO_TAG, an initialized global mango_seed, zero-initialized mango_flag and mango_tray, file and function statics, the mango_start entry function, and writes to hardware registers."
+      },
+      {
+        id: "content_cherry_peach",
+        phase: "3. File Contents",
+        title: "Content of cherry.c, cherry.h & peach.s",
+        file: "cherry.c",
+        lineIndex: 3,
+        tool: "gcc",
+        obj: "cherry.o",
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Inspecting cherry.c and peach.s: cherry_mix helper, stack frame, vector table, and peach_reset.",
+        hexNote: "cherry.c provides cherry_mix() with a local stack variable; peach.s defines .isr_vector and peach_reset.",
+        hexNoPayload: false,
+        regions: ["vector", "flash", "stack"],
+        slots: ["msp_init", "vec_reset", "fn_reset", "fn_helper", "local_tmp"],
+        flyTarget: "obj:cherry.o",
+        tagSection: "cherry.c & peach.s",
+        tagAddr: "Helper & Startup",
+        tagHex: "Source Walk",
+        narration: "Walking through cherry.c and cherry.h, cherry_mix adds a bias and uses a local variable cherry_cup on the stack. Then in peach.s, we see the vector table words followed by peach_reset, which jumps into mango_start."
+      },
+      {
+        id: "content_plum",
+        phase: "3. File Contents",
+        title: "Content of Pre-Built plum.o",
+        file: "plum.o",
+        lineIndex: 2,
+        tool: "ld",
+        obj: "plum.o",
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Inspecting plum.o: pre-compiled plum_table in .rodata and plum_pack code in .text.",
+        hexNote: "plum.o arrives already compiled into ELF sections ready for the linker.",
+        hexNoPayload: false,
+        regions: ["flash"],
+        slots: ["ro_taps", "fn_fir"],
+        flyTarget: "obj:plum.o",
+        tagSection: "plum.o (ELF)",
+        tagAddr: "Pre-built Object",
+        tagHex: "Source Walk",
+        narration: "Finally, plum.o is already a compiled object file. Inside it are read-only coefficients in plum_table and pre-compiled Thumb code for plum_pack, waiting for the linker to connect them."
+      },
+      {
+        id: "toolchain_overview",
+        phase: "4. Toolchain",
+        title: "Toolchain Stages: gcc -c, ld -T & objcopy",
+        file: "mango.c",
+        lineIndex: 11,
+        tool: "gcc",
+        obj: "mango.o",
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Toolchain flow: 1) gcc -c -> .o, 2) ld -T cortex_m.ld -> linked ELF, 3) objcopy -> firmware.hex.",
+        hexNote: "Each tool performs a distinct transformation from source code to loadable hex records.",
+        hexNoPayload: false,
+        regions: ["flash"],
+        slots: ["fn_main"],
+        flyTarget: "tool:ld",
+        tagSection: "GCC · LD · OBJCOPY",
+        tagAddr: "Build Pipeline",
+        tagHex: "3 Stages",
+        narration: "Now let's talk about the toolchain. First, arm-none-eabi-gcc with dash-c compiles each source file into a relocatable object file. Second, arm-none-eabi-ld with dash-T reads cortex_m.ld to assign addresses. Third, arm-none-eabi-objcopy extracts loadable bytes into firmware.hex."
+      },
+      {
+        id: "linker_flash_rules",
+        phase: "5. Linker Script",
+        title: "Linker Script: .isr_vector, .text & .rodata -> FLASH",
+        file: "peach.s",
+        lineIndex: 5,
+        tool: "ld",
+        obj: "peach.o",
+        ldRule: "vector",
+        hexRowId: "h_vec",
+        hexPrimaryIndices: [0, 1, 2, 3, 4, 5, 6, 7],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Linker rule: .isr_vector, .text, and .rodata all sit in FLASH starting at 0x08000000.",
+        hexNote: "Read-only vectors, code, and constants are placed directly in Flash.",
+        hexNoPayload: false,
+        regions: ["vector", "flash"],
+        slots: ["msp_init", "vec_reset", "fn_reset", "fn_main", "ro_fw", "ro_taps"],
+        flyTarget: "rule:vector",
+        tagSection: "FLASH Sections",
+        tagAddr: "0x08000000+",
+        tagHex: "VMA = LMA in Flash",
+        narration: "Looking at cortex_m.ld, the linker script sends dot-isr-vector, dot-text, and dot-rodata into the FLASH memory region. Because Flash is non-volatile, both their runtime address and load address sit right there in Flash."
+      },
+      {
+        id: "linker_sram_rules",
+        phase: "5. Linker Script",
+        title: "Linker Script: .data (AT> FLASH), .bss (NOLOAD) & _estack",
+        file: "mango.c",
+        lineIndex: 5,
+        tool: "ld",
+        obj: "mango.o",
+        ldRule: "data",
+        hexRowId: "h_data_ro",
+        hexPrimaryIndices: [8, 9, 10, 11, 12, 13, 14, 15],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Linker rule: .data VMA is SRAM with LMA in FLASH; .bss is NOLOAD in SRAM; _estack sets top of stack.",
+        hexNote: "Initialized .data has a Flash load image (LMA) and SRAM execution address (VMA); .bss has no stored image.",
+        hexNoPayload: false,
+        regions: ["sram_static", "stack"],
+        slots: ["g_mode", "s_file_init", "s_fn_init", "g_boot", "msp_init"],
+        flyTarget: "rule:data",
+        tagSection: "SRAM & _estack",
+        tagAddr: "0x20000000 / 2000",
+        tagHex: "VMA vs LMA",
+        narration: "In the linker script, dot-data has its runtime address in SRAM at hex 20000000, but uses A-T-greater-than FLASH so its initial values are stored in Flash and copied at boot. Dot-bss is marked NOLOAD in SRAM, and underscore e-stack marks the top of SRAM at hex 20002000."
+      },
+      {
+        id: "compile_objects",
+        phase: "6. Compile & Hex",
+        title: "Compiling Each Item into Object Files (.o)",
+        file: "mango.c",
+        lineIndex: 8,
+        tool: "gcc",
+        obj: "mango.o",
+        ldRule: "text_rodata",
+        hexRowId: "h_txt",
+        hexPrimaryIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Compilation output: mango.o, cherry.o, peach.o hold section bytes; plum.o brings pre-built bytes.",
+        hexNote: "Compiling groups code, constants, and initialized data into object sections before linking.",
+        hexNoPayload: false,
+        regions: ["flash"],
+        slots: ["fn_reset", "fn_main", "fn_helper", "fn_fir"],
+        flyTarget: "tool:gcc",
+        tagSection: "gcc -c -> .o",
+        tagAddr: "Object Sections",
+        tagHex: "Relocatable ELF",
+        narration: "When we compile, the toolchain processes each item in mango.c, cherry.c, and peach.s into object sections, while plum.o contributes its pre-built sections. The linker then merges matching sections and resolves addresses across all of them."
+      },
+      {
+        id: "hex_structure_vec",
+        phase: "6. Compile & Hex",
+        title: "Hex Structure: Vector Bytes & Little-Endian Words",
+        file: "peach.s",
+        lineIndex: 6,
+        tool: "objcopy",
+        obj: "peach.o",
+        ldRule: "vector",
+        hexRowId: "h_vec",
+        hexPrimaryIndices: [0, 1, 2, 3, 4, 5, 6, 7],
+        hexSecondaryIndices: [8, 9, 10, 11, 12, 13, 14, 15],
+        hexSpanLabel: "Hex layout: 16 bytes per row; 32-bit words are little-endian (00 20 00 20 = 0x20002000).",
+        hexNote: "HexView displays address on the left, 16 hex bytes in the middle, and printable ASCII on the right.",
+        hexNoPayload: false,
+        regions: ["vector"],
+        slots: ["msp_init", "vec_reset"],
+        flyTarget: "hex:h_vec",
+        tagSection: "Hex Byte Layout",
+        tagAddr: "0x08000000 Row",
+        tagHex: "Little-Endian 16B",
+        narration: "Now let's examine how the hex file is structured. Each row shows a memory address on the left, sixteen bytes in the middle, and ASCII characters on the right. Because ARM Cortex-M is little-endian, the first four bytes 00 20 00 20 represent the 32-bit stack address hex 20002000."
+      },
+      {
+        id: "hex_structure_ascii",
+        phase: "6. Compile & Hex",
+        title: "Hex Structure: Code Bytes, ASCII 'v1.4' & .data LMA",
+        file: "mango.c",
+        lineIndex: 4,
+        tool: "objcopy",
+        obj: "mango.o",
+        ldRule: "data",
+        hexRowId: "h_txt",
+        hexPrimaryIndices: [12, 13, 14, 15],
+        hexSecondaryIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        hexSpanLabel: "Hex layout: instruction bytes precede ASCII 'v1.4' (76 31 2E 34); .data initializers follow in LMA.",
+        hexNote: "Only loadable Flash bytes (.isr_vector, .text, .rodata, and .data LMA) appear in firmware.hex.",
+        hexNoPayload: false,
+        regions: ["flash", "sram_static"],
+        slots: ["ro_fw", "g_mode"],
+        flyTarget: "hex:h_txt",
+        tagSection: "ASCII & .data LMA",
+        tagAddr: "0x08000120+",
+        tagHex: "v1.4 + 0xA5 in .hex",
+        narration: "In the code row, the instructions sit first and the last four bytes—76, 31, 2E, 34—spell v-1-dot-4 in ASCII. Below that, the initial value hex A5 for mango_seed and static initializers sit in Flash as load data, while BSS and stack have no stored bytes in the hex file."
+      },
+      {
+        id: "float_vector_flash",
+        phase: "7. Slow MCU Float",
+        title: "Slow Float to MCU: Vectors & Code Settle in Flash",
+        file: "peach.s",
+        lineIndex: 13,
+        tool: "objcopy",
+        obj: "peach.o",
+        ldRule: "text_rodata",
+        hexRowId: "h_txt",
+        hexPrimaryIndices: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Slow float: vector entries and compiled functions float into Flash vector and code slots.",
+        hexNote: "Vectors and executable routines stay resident in Flash at their linked addresses.",
+        hexNoPayload: false,
+        regions: ["vector", "flash"],
+        slots: ["msp_init", "vec_reset", "fn_reset", "fn_main", "fn_helper", "fn_fir"],
+        flyTarget: "region:flash",
+        tagSection: "Float -> Flash",
+        tagAddr: "0x08000000+",
+        tagHex: "Resident in Flash",
+        narration: "Now watch how everything ties together and slowly floats into place on the microcontroller. The vectors and compiled functions—peach_reset, mango_start, cherry_mix, and plum_pack—float smoothly over and settle into Flash."
+      },
+      {
+        id: "float_rodata_flash",
+        phase: "7. Slow MCU Float",
+        title: "Slow Float to MCU: Constants (MANGO_TAG, plum_table)",
+        file: "mango.c",
+        lineIndex: 4,
+        tool: "objcopy",
+        obj: "mango.o",
+        ldRule: "text_rodata",
+        hexRowId: "h_txt",
+        hexPrimaryIndices: [12, 13, 14, 15],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Slow float: read-only MANGO_TAG and plum_table settle in Flash (.rodata).",
+        hexNote: "Read-only tables stay in Flash without needing an SRAM copy.",
+        hexNoPayload: false,
+        regions: ["flash"],
+        slots: ["ro_fw", "ro_taps"],
+        flyTarget: "slot:ro_fw",
+        tagSection: "Float -> .rodata",
+        tagAddr: "Flash .rodata",
+        tagHex: "Read-Only Flash",
+        narration: "Next, the read-only constants—MANGO_TAG and plum_table—float across and settle into the read-only slots of Flash, right where the CPU reads them directly."
+      },
+      {
+        id: "float_data_sram",
+        phase: "7. Slow MCU Float",
+        title: "Slow Float to MCU: .data Initializers Copy into SRAM",
+        file: "mango.c",
+        lineIndex: 5,
+        tool: "objcopy",
+        obj: "mango.o",
+        ldRule: "data",
+        hexRowId: "h_data_ro",
+        hexPrimaryIndices: [8, 9, 10, 11, 12, 13, 14, 15],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Slow float: mango_seed (0xA5), mango_offset (0x10), and mango_basket (0x01) settle in SRAM .data.",
+        hexNote: "Startup copies initial values from Flash LMA into SRAM VMA.",
+        hexNoPayload: false,
+        regions: ["sram_static", "flash"],
+        slots: ["g_mode", "s_file_init", "s_fn_init"],
+        flyTarget: "slot:g_mode",
+        tagSection: "Float -> SRAM .data",
+        tagAddr: "VMA 0x20000000",
+        tagHex: "Copied from LMA",
+        narration: "Now watch the initialized variables—mango_seed, mango_offset, and mango_basket—float into SRAM's dot-data region. Their starting values came from Flash in the hex image, and startup copies them into SRAM so they can change at runtime."
+      },
+      {
+        id: "float_bss_stack",
+        phase: "7. Slow MCU Float",
+        title: "Slow Float to MCU: .bss Zero-Fill & Stack Frames",
+        file: "mango.c",
+        lineIndex: 14,
+        tool: "ld",
+        obj: "mango.o",
+        ldRule: "bss",
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Slow float: .bss slots zero out in SRAM and stack variables (mango_cup, cherry_cup) sit on the stack.",
+        hexNote: "Zeroed in SRAM at startup or allocated dynamically on the stack—never stored in firmware.hex.",
+        hexNoPayload: true,
+        regions: ["sram_static", "stack"],
+        slots: ["g_boot", "g_rx", "s_file_bss", "s_fn_bss", "local_adc", "local_tmp"],
+        flyTarget: "region:stack",
+        tagSection: "Float -> .bss & Stack",
+        tagAddr: "SRAM & MSP Stack",
+        tagHex: "No .hex Bytes",
+        narration: "Then mango_flag, mango_tray, mango_tally, and mango_last settle as zeroed entries in SRAM dot-BSS, while mango_cup and cherry_cup sit on the stack during function calls—none of them stored as payload bytes in the hex file."
+      },
+      {
+        id: "float_periph_regs",
+        phase: "7. Slow MCU Float",
+        title: "Slow Float to MCU: Runtime Writes to MCU Registers",
+        file: "mango.c",
+        lineIndex: 17,
+        tool: "ld",
+        obj: "mango.o",
+        ldRule: null,
+        hexRowId: null,
+        hexPrimaryIndices: [],
+        hexSecondaryIndices: [],
+        hexSpanLabel: "Slow float: runtime writes target GPIOA_ODR, SPI1_DR, NVIC_ISER0, and SCB_VTOR.",
+        hexNote: "Execution writes values into fixed hardware registers on the MCU.",
+        hexNoPayload: true,
+        regions: ["periph"],
+        slots: ["gpioa_odr", "spi1_dr", "nvic_iser0", "scb_vtor"],
+        flyTarget: "region:periph",
+        tagSection: "Float -> MCU Regs",
+        tagAddr: "0x40020014 / E000E000",
+        tagHex: "Live Silicon Regs",
+        narration: "Finally, as mango_start executes, values float into the hardware and core registers—GPIOA_ODR, SPI1_DR, NVIC_ISER0, and SCB_VTOR—completing the full journey from source files and linker rules to live microcontroller memory and registers."
+      }
+    ];
+
+    const LINKER_RULE_PILLS = {
+      vector: ["_estack", "Reset", "NMI", "HardFault"],
+      text_rodata: ["peach_reset", "mango_start", "MANGO_TAG", "plum_table", "plum_pack", "cherry_mix"],
+      data: ["mango_seed", "mango_offset", "mango_basket"],
+      bss: ["mango_flag", "mango_tray", "mango_tally", "mango_last"],
+      stack: ["mango_cup", "cherry_cup"]
+    };
+
+    const state = {
+      stepIndex: 0,
+      activeTab: "peach.s",
+      autoPlay: false,
+      voiceEnabled: true,
+      speechStatus: "READY",
+      visited: new Set([0]),
+      autoTimer: null,
+      fallbackTimer: null,
+      utteranceToken: 0,
+      flyAnimId: 0,
+      voices: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function loadVoices() {
+      if (typeof window.speechSynthesis === "undefined") return;
+      state.voices = window.speechSynthesis.getVoices() || [];
+    }
+
+    function pickLecturerVoice() {
+      if (!state.voices.length) loadVoices();
+      const voices = state.voices;
+      if (!voices.length) return null;
+
+      return (
+        voices.find((v) => /google uk english female/i.test(v.name)) ||
+        voices.find((v) => /en-gb/i.test(v.lang) && /female|kate|serena|hazel|libby|sonia/i.test(v.name)) ||
+        voices.find((v) => /en-gb/i.test(v.lang)) ||
+        voices.find((v) => /female/i.test(v.name) && /^en/i.test(v.lang)) ||
+        voices.find((v) => /^en/i.test(v.lang)) ||
+        voices[0]
+      );
+    }
+
+    function setSpeechStatus(status) {
+      state.speechStatus = status;
+      const badge = $("speechBadge");
+      badge.textContent = status;
+      badge.className = `speech-badge speech-${status}`;
+    }
+
+    function humanizeForLecturerSpeech(text) {
+      return text
+        .replace(/\b0x([0-9A-Fa-f]{1,2})u?\b/g, (_, h) => `hex ${h.toUpperCase()}`)
+        .replace(/\b0x[0-9A-Fa-f]{3,}u?\b/g, "that memory address")
+        .replace(/\b([0-9A-Fa-f]{2}(?:\s+[0-9A-Fa-f]{2}){2,})\b/g, "those bytes in memory")
+        .replace(/\b_estack\b/g, "underscore e-stack")
+        .replace(/\bSCB_VTOR\b/g, "the vector table offset register")
+        .replace(/\bNVIC_ISER0\b/g, "the interrupt enable register")
+        .replace(/\bGPIOA_ODR\b/g, "GPIO port A's output data register")
+        .replace(/\bSPI1_DR\b/g, "SPI one's data register")
+        .replace(/\bVMA\b/g, "runtime address")
+        .replace(/\bLMA\b/g, "load address in Flash")
+        .replace(/\bNOLOAD\b/g, "no-load")
+        .replace(/\bBSS\b/g, "B-S-S");
+    }
+
+    function clearTimers() {
+      if (state.autoTimer) { clearTimeout(state.autoTimer); state.autoTimer = null; }
+      if (state.fallbackTimer) { clearTimeout(state.fallbackTimer); state.fallbackTimer = null; }
+    }
+
+    function advanceOrStopAfterPause() {
+      if (!state.autoPlay) return;
+      const pauseMs = parseInt($("pauseSelect").value, 10) || 900;
+      state.autoTimer = setTimeout(() => {
+        if (!state.autoPlay) return;
+        if (state.stepIndex < STEPS.length - 1) {
+          goToStep(state.stepIndex + 1, { fromAuto: true });
+        } else {
+          state.autoPlay = false;
+          updateAutoButton();
+        }
+      }, pauseMs);
+    }
+
+    function onNarrationFinished() {
+      clearTimers();
+      setSpeechStatus(state.voiceEnabled ? "COMPLETED" : "MUTED");
+      advanceOrStopAfterPause();
+    }
+
+    function speakStepNarration(step) {
+      clearTimers();
+      const token = ++state.utteranceToken;
+
+      if (typeof window.speechSynthesis !== "undefined") {
+        window.speechSynthesis.cancel();
+      }
+
+      if (!state.voiceEnabled || typeof window.speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") {
+        setSpeechStatus("MUTED");
+        advanceOrStopAfterPause();
+        return;
+      }
+
+      const spokenText = humanizeForLecturerSpeech(step.narration);
+      const wordCount = spokenText.trim().split(/\s+/).length;
+      const estimatedMs = Math.max(2800, Math.round((wordCount / 2.3) * 1000) + 1100);
+
+      const utter = new SpeechSynthesisUtterance(spokenText);
+      const chosenVoice = pickLecturerVoice();
+      if (chosenVoice) {
+        utter.voice = chosenVoice;
+        utter.lang = chosenVoice.lang;
+      } else {
+        utter.lang = "en-GB";
+      }
+      utter.rate = 0.96;
+      utter.pitch = 1.02;
+
+      let settled = false;
+      const finishOnce = () => {
+        if (settled || token !== state.utteranceToken) return;
+        settled = true;
+        onNarrationFinished();
+      };
+
+      utter.onstart = () => {
+        if (token === state.utteranceToken) setSpeechStatus("SPEAKING");
+      };
+      utter.onend = finishOnce;
+      utter.onerror = finishOnce;
+
+      setSpeechStatus("SPEAKING");
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch (_) {
+        finishOnce();
+        return;
+      }
+
+      state.fallbackTimer = setTimeout(finishOnce, estimatedMs);
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function highlightSyntax(rawLine) {
+      if (!rawLine) return " ";
+      const trimmed = rawLine.trimStart();
+      if (trimmed.startsWith("//") || trimmed.startsWith(";") || trimmed.startsWith("@") || trimmed.startsWith("/*")) {
+        return `<span class="cm">${escapeHtml(rawLine)}</span>`;
+      }
+
+      const tokenPattern = /(\/\/.*$|;.*$|@.*$|\/\*.*?\*\/|"[^"]*"|\b(?:const|static|volatile|return)\b|\b(?:uint32_t|uint16_t|uint8_t|int16_t|int|void|char)\b|\b0x[0-9A-Fa-f]+u?\b|\b\d+u?\b)/g;
+      let result = "";
+      let lastIndex = 0;
+
+      for (const match of rawLine.matchAll(tokenPattern)) {
+        const idx = match.index ?? 0;
+        const tok = match[0];
+        if (idx > lastIndex) {
+          result += escapeHtml(rawLine.slice(lastIndex, idx));
+        }
+
+        const safeTok = escapeHtml(tok);
+        if (tok.startsWith("//") || tok.startsWith(";") || tok.startsWith("@") || tok.startsWith("/*")) {
+          result += `<span class="cm">${safeTok}</span>`;
+        } else if (tok.startsWith('"')) {
+          result += `<span class="str">${safeTok}</span>`;
+        } else if (/^(?:const|static|volatile|return)$/.test(tok)) {
+          result += `<span class="kw">${safeTok}</span>`;
+        } else if (/^(?:uint32_t|uint16_t|uint8_t|int16_t|int|void|char)$/.test(tok)) {
+          result += `<span class="ty">${safeTok}</span>`;
+        } else {
+          result += `<span class="num">${safeTok}</span>`;
+        }
+
+        lastIndex = idx + tok.length;
+      }
+
+      if (lastIndex < rawLine.length) {
+        result += escapeHtml(rawLine.slice(lastIndex));
+      }
+      return result;
+    }
+
+    function renderStepStrip() {
+      const strip = $("stepStrip");
+      strip.innerHTML = "";
+      STEPS.forEach((s, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "step-pill";
+        if (idx === state.stepIndex) btn.classList.add("is-current");
+        else if (state.visited.has(idx)) btn.classList.add("is-visited");
+        btn.textContent = `${idx + 1}. ${s.title.split(":")[0]}`;
+        btn.title = s.title;
+        btn.addEventListener("click", () => {
+          stopAutoPlay();
+          goToStep(idx);
+        });
+        strip.appendChild(btn);
+      });
+
+      const activePill = strip.children[state.stepIndex];
+      if (activePill) {
+        activePill.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+      $("stepCounter").textContent = `Step ${state.stepIndex + 1} / ${STEPS.length}`;
+      $("btnPrev").disabled = state.stepIndex === 0;
+      $("btnNext").disabled = state.stepIndex === STEPS.length - 1;
+    }
+
+    function renderFileTabs() {
+      const tabsEl = $("fileTabs");
+      tabsEl.innerHTML = "";
+      const currentStep = STEPS[state.stepIndex];
+
+      Object.keys(PROJECT_FILES).forEach((fname) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "file-tab";
+        if (fname === state.activeTab) btn.classList.add("active");
+        if (currentStep.file === fname) btn.classList.add("has-step");
+        btn.textContent = fname;
+        btn.addEventListener("click", () => {
+          state.activeTab = fname;
+          renderEditor();
+        });
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function renderEditor() {
+      renderFileTabs();
+      const fileObj = PROJECT_FILES[state.activeTab];
+      const step = STEPS[state.stepIndex];
+      const container = $("codeLines");
+      container.innerHTML = "";
+
+      fileObj.lines.forEach((ln, idx) => {
+        const row = document.createElement("div");
+        row.className = "code-line";
+        if (state.activeTab === step.file && idx === step.lineIndex) {
+          row.classList.add("active-line");
+        }
+
+        const matchedStepIdx = STEPS.findIndex((s) => s.file === state.activeTab && s.lineIndex === idx);
+        if (matchedStepIdx !== -1) {
+          row.classList.add("clickable-symbol");
+          row.title = `Jump to Step ${matchedStepIdx + 1}: ${STEPS[matchedStepIdx].title}`;
+          row.addEventListener("click", () => {
+            stopAutoPlay();
+            goToStep(matchedStepIdx);
+          });
+        }
+
+        const num = document.createElement("span");
+        num.className = "line-num";
+        num.textContent = String(idx + 1).padStart(2, "0");
+
+        const code = document.createElement("span");
+        code.className = "line-code";
+        code.innerHTML = highlightSyntax(ln.text);
+
+        row.appendChild(num);
+        row.appendChild(code);
+
+        if (ln.badge) {
+          const badge = document.createElement("span");
+          badge.className = "sym-badge";
+          badge.textContent = ln.badge;
+          row.appendChild(badge);
+        }
+
+        container.appendChild(row);
+      });
+
+      $("editorFileInfo").textContent = `${state.activeTab} · ${fileObj.lang}`;
+    }
+
+    function renderBuildColumn(step) {
+      document.querySelectorAll(".tool-box").forEach((el) => {
+        el.classList.toggle("active", Boolean(step.tool) && el.dataset.tool === step.tool);
+      });
+      document.querySelectorAll(".obj-card").forEach((el) => {
+        el.classList.toggle("active", Boolean(step.obj) && el.dataset.obj === step.obj);
+      });
+      $("resetEntryBox").classList.toggle("active", step.id === "content_cherry_peach" || step.id === "float_vector_flash");
+    }
+
+    function renderLinkerColumn(step) {
+      const scriptBox = $("ldScriptView");
+      scriptBox.innerHTML = "";
+      LD_SCRIPT_LINES.forEach((l) => {
+        const div = document.createElement("div");
+        div.className = "ld-line";
+        if (step.ldRule && l.rule === step.ldRule) {
+          div.classList.add("active-ld-line");
+        }
+        div.textContent = l.text;
+        scriptBox.appendChild(div);
+      });
+
+      document.querySelectorAll(".ld-rule").forEach((ruleEl) => {
+        const ruleKey = ruleEl.dataset.ld;
+        ruleEl.classList.toggle("active", step.ldRule === ruleKey);
+
+        const pillsHost = ruleEl.querySelector("[data-rule-pills]");
+        pillsHost.innerHTML = "";
+        const pillNames = LINKER_RULE_PILLS[ruleKey] || [];
+
+        pillNames.forEach((pName) => {
+          const span = document.createElement("span");
+          span.className = "sym-pill";
+          span.textContent = pName;
+
+          const isCurrent = step.ldRule === ruleKey && (
+            step.title.toLowerCase().includes(pName.toLowerCase()) ||
+            step.hexSpanLabel.toLowerCase().includes(pName.toLowerCase())
+          );
+
+          if (isCurrent) {
+            span.classList.add("current");
+          } else if (step.ldRule === ruleKey) {
+            span.classList.add("placed");
+          }
+
+          pillsHost.appendChild(span);
+        });
+      });
+    }
+
+    function renderHexColumn(step) {
+      const rowsEl = $("hexRows");
+      rowsEl.innerHTML = "";
+
+      HEX_ROWS.forEach((hr) => {
+        const row = document.createElement("div");
+        row.className = "hex-row";
+        const isActiveRow = step.hexRowId === hr.id;
+        if (isActiveRow) row.classList.add("active-row");
+
+        const bytesHtml = hr.bytes.map((b, idx) => {
+          let cls = "hb";
+          if (isActiveRow && Array.isArray(step.hexPrimaryIndices) && step.hexPrimaryIndices.includes(idx)) {
+            cls += " span-hl";
+          } else if (isActiveRow && Array.isArray(step.hexSecondaryIndices) && step.hexSecondaryIndices.includes(idx)) {
+            cls += " span-sub";
+          }
+          return `<span class="${cls}">${b}</span>`;
+        }).join("");
+
+        row.innerHTML = `
+          <span class="hex-addr">${hr.addr}</span>
+          <span class="hex-bytes">${bytesHtml}</span>
+          <span class="hex-ascii">${hr.ascii}</span>
+        `;
+        rowsEl.appendChild(row);
+      });
+
+      $("hexSpanLegend").textContent = step.hexSpanLabel;
+
+      const noteEl = $("hexNote");
+      noteEl.className = step.hexNoPayload ? "hex-note no-hex" : "hex-note";
+      noteEl.textContent = step.hexNote;
+    }
+
+    function renderMcuColumn(step) {
+      document.querySelectorAll(".mcu-region").forEach((regEl) => {
+        regEl.classList.toggle("active-region", step.regions.includes(regEl.dataset.region));
+      });
+
+      const seenSlotIds = new Set();
+      for (let i = 0; i <= state.stepIndex; i++) {
+        STEPS[i].slots.forEach((sl) => seenSlotIds.add(sl));
+      }
+
+      document.querySelectorAll(".reg-slot").forEach((slotEl) => {
+        const sId = slotEl.dataset.slot;
+        slotEl.classList.remove("active-slot", "populated");
+        if (step.slots.includes(sId)) {
+          slotEl.classList.add("active-slot");
+        } else if (seenSlotIds.has(sId)) {
+          slotEl.classList.add("populated");
+        }
+      });
+    }
+
+    function resolveFlyDestination(step) {
+      if (step.flyTarget) {
+        const [kind, val] = step.flyTarget.split(":");
+        if (kind === "region") return document.querySelector(`.mcu-region[data-region="${val}"]`);
+        if (kind === "slot") return document.querySelector(`.reg-slot[data-slot="${val}"]`);
+        if (kind === "obj") return document.querySelector(`.obj-card[data-obj="${val}"]`);
+        if (kind === "tool") return document.querySelector(`.tool-box[data-tool="${val}"]`);
+        if (kind === "rule") return document.querySelector(`.ld-rule[data-ld="${val}"]`);
+        if (kind === "hex") return document.querySelector(`.hex-row[data-hex-id="${val}"]`) || $("hexRows");
+      }
+      return document.querySelector(`.mcu-region[data-region="${step.regions[0]}"]`);
+    }
+
+    function animateFlyingBadge(step) {
+      const token = $("flyingToken");
+      const activeLine = $("codeLines").querySelector(".active-line");
+      const targetEl = resolveFlyDestination(step);
+      if (!activeLine || !targetEl) return;
+
+      const animId = ++state.flyAnimId;
+      const fromRect = activeLine.getBoundingClientRect();
+      const toRect = targetEl.getBoundingClientRect();
+
+      const startX = fromRect.left + Math.min(36, Math.max(12, fromRect.width * 0.15));
+      const startY = fromRect.top;
+      const endX = toRect.left + 12;
+      const endY = toRect.top + 6;
+
+      // Slower, traceable path (2.2s glide; slightly longer during the final MCU float phase)
+      const isFinalFloat = step.phase && step.phase.startsWith("7.");
+      const durationMs = isFinalFloat ? 2400 : 2100;
+      const startTime = performance.now();
+
+      token.textContent = `➔ ${step.tagSection}`;
+      token.style.opacity = "0.96";
+
+      function stepFrame(now) {
+        if (animId !== state.flyAnimId) return;
+        const rawT = Math.min(1, (now - startTime) / durationMs);
+        const ease = rawT < 0.5
+          ? 4 * rawT * rawT * rawT
+          : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+
+        const x = startX + (endX - startX) * ease;
+        const arcLift = -32 * Math.sin(Math.PI * rawT);
+        const y = startY + (endY - startY) * ease + arcLift;
+
+        const fade = rawT > 0.82 ? Math.max(0, 1 - (rawT - 0.82) / 0.18) : 0.96;
+        token.style.opacity = String(fade);
+        token.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) scale(1)`;
+
+        if (rawT < 1) {
+          requestAnimationFrame(stepFrame);
+        } else {
+          token.style.opacity = "0";
+        }
+      }
+
+      requestAnimationFrame(stepFrame);
+    }
+
+    function goToStep(index, opts = {}) {
+      const clamped = Math.max(0, Math.min(STEPS.length - 1, index));
+      state.stepIndex = clamped;
+      state.visited.add(clamped);
+
+      const step = STEPS[clamped];
+      state.activeTab = step.file;
+
+      $("tagPhase").textContent = step.phase;
+      $("stepHeading").textContent = step.title;
+      $("tagSection").textContent = step.tagSection;
+      $("tagAddr").textContent = step.tagAddr;
+      $("tagHex").textContent = step.tagHex;
+      $("narrationText").textContent = step.narration;
+
+      renderStepStrip();
+      renderEditor();
+      renderBuildColumn(step);
+      renderLinkerColumn(step);
+      renderHexColumn(step);
+      renderMcuColumn(step);
+
+      if (!opts.skipFly) {
+        animateFlyingBadge(step);
+      }
+      speakStepNarration(step);
+    }
+
+    function updateAutoButton() {
+      const btn = $("btnAuto");
+      if (state.autoPlay) {
+        btn.textContent = "❚❚ Pause";
+        btn.classList.remove("primary");
+        btn.classList.add("active-toggle");
+      } else {
+        btn.textContent = "▶ Auto Animate All";
+        btn.classList.add("primary");
+        btn.classList.remove("active-toggle");
+      }
+    }
+
+    function stopAutoPlay() {
+      state.autoPlay = false;
+      clearTimers();
+      updateAutoButton();
+    }
+
+    function updateVoiceButton() {
+      const btn = $("btnVoice");
+      if (state.voiceEnabled) {
+        btn.textContent = "🔊 Voice: ON";
+        btn.className = "active-toggle";
+      } else {
+        btn.textContent = "🔇 Voice: OFF";
+        btn.className = "muted-toggle";
+      }
+    }
+
+    $("btnPrev").addEventListener("click", () => {
+      stopAutoPlay();
+      goToStep(state.stepIndex - 1);
+    });
+
+    $("btnNext").addEventListener("click", () => {
+      stopAutoPlay();
+      goToStep(state.stepIndex + 1);
+    });
+
+    $("btnReset").addEventListener("click", () => {
+      stopAutoPlay();
+      state.visited = new Set([0]);
+      if (typeof window.speechSynthesis !== "undefined") {
+        window.speechSynthesis.cancel();
+      }
+      goToStep(0);
+    });
+
+    $("btnAuto").addEventListener("click", () => {
+      if (state.autoPlay) {
+        stopAutoPlay();
+        if (typeof window.speechSynthesis !== "undefined") {
+          window.speechSynthesis.cancel();
+        }
+        setSpeechStatus(state.voiceEnabled ? "READY" : "MUTED");
+      } else {
+        state.autoPlay = true;
+        updateAutoButton();
+        if (state.stepIndex >= STEPS.length - 1) {
+          goToStep(0);
+        } else {
+          speakStepNarration(STEPS[state.stepIndex]);
+        }
+      }
+    });
+
+    $("btnVoice").addEventListener("click", () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      updateVoiceButton();
+      if (!state.voiceEnabled) {
+        if (typeof window.speechSynthesis !== "undefined") {
+          window.speechSynthesis.cancel();
+        }
+        setSpeechStatus("MUTED");
+      } else {
+        speakStepNarration(STEPS[state.stepIndex]);
+      }
+    });
+
+    $("btnReplaySpeech").addEventListener("click", () => {
+      state.voiceEnabled = true;
+      updateVoiceButton();
+      speakStepNarration(STEPS[state.stepIndex]);
+    });
+
+    if (typeof window.speechSynthesis !== "undefined" && typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", loadVoices);
+    }
+
+    (function init() {
+      loadVoices();
+      const initialStep = STEPS[0];
+      state.activeTab = initialStep.file;
+      $("tagPhase").textContent = initialStep.phase;
+      $("stepHeading").textContent = initialStep.title;
+      $("tagSection").textContent = initialStep.tagSection;
+      $("tagAddr").textContent = initialStep.tagAddr;
+      $("tagHex").textContent = initialStep.tagHex;
+      $("narrationText").textContent = initialStep.narration;
+      setSpeechStatus(state.voiceEnabled ? "READY" : "MUTED");
+
+      renderStepStrip();
+      renderEditor();
+      renderBuildColumn(initialStep);
+      renderLinkerColumn(initialStep);
+      renderHexColumn(initialStep);
+      renderMcuColumn(initialStep);
+    })();
+  </script>
+</body>
+</html>

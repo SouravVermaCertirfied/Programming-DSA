@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UART Parity &amp; Baud-Mismatch Visualizer — 27" Light Mode</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --subpanel: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --tx: #0284c7;
+      --rx: #059669;
+      --accent: #d97706;
+      --accent-soft: #fef3c7;
+      --audio: #4f46e5;
+      --audio-soft: #eef2ff;
+      --parity: #7c3aed;
+      --parity-soft: #f3e8ff;
+      --err: #dc2626;
+      --err-soft: #fee2e2;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      padding: 18px 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      overflow-x: hidden;
+    }
+    .app {
+      width: 100%;
+      max-width: 1840px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      min-width: 0;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .meta {
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    svg#busSvg {
+      width: 100%;
+      height: 310px;
+      display: block;
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    canvas#laCanvas {
+      width: 100%;
+      height: 290px;
+      display: block;
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .notes-stack {
+      display: grid;
+      gap: 12px;
+    }
+    .note-box {
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid var(--tx);
+      border-radius: 8px;
+      padding: 11px 14px;
+      overflow-y: auto;
+    }
+    .note-box.bus-note {
+      height: 76px;
+    }
+    .note-box.intuition {
+      border-left-color: var(--accent);
+      background: #fffbeb;
+      height: 82px;
+    }
+    .note-box.narration-box {
+      border-left-color: var(--audio);
+      background: var(--audio-soft);
+      height: 158px;
+    }
+    .note-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .note-box.intuition .note-label { color: #92400e; }
+    .note-box.narration-box .note-label { color: #3730a3; }
+    .note-text {
+      line-height: 1.48;
+      color: var(--text);
+      font-size: 0.94rem;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .control-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--subpanel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .control-group select {
+      border: none;
+      background: transparent;
+      padding: 4px 2px;
+      font-size: 0.86rem;
+      max-width: 260px;
+    }
+    button, select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover, select:hover {
+      border-color: var(--tx);
+      background: var(--subpanel);
+    }
+    button.primary {
+      background: var(--tx);
+      color: #ffffff;
+      border-color: var(--tx);
+    }
+    button.primary:hover { filter: brightness(0.95); }
+    button.audio-toggle.active {
+      background: var(--audio);
+      color: #ffffff;
+      border-color: var(--audio);
+    }
+    .bit-strip {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      height: 64px;
+      align-items: stretch;
+    }
+    .bit-cell {
+      min-width: 54px;
+      flex: 1 0 54px;
+      padding: 5px 3px;
+      text-align: center;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--subpanel);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .bit-cell.framing-cell {
+      border-color: #6366f1;
+      background: #eef2ff;
+    }
+    .bit-cell.parity-cell {
+      border-color: var(--parity);
+      background: var(--parity-soft);
+    }
+    .bit-cell.err-cell {
+      border-color: var(--err);
+      background: var(--err-soft);
+    }
+    .bit-cell.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+    }
+    .bit-cell .lbl {
+      color: var(--muted);
+      font-size: 0.65rem;
+      font-weight: 700;
+      line-height: 1.05;
+    }
+    .bit-cell .val {
+      font-weight: 800;
+      font-size: 0.72rem;
+      margin-top: 2px;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .inspector {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (max-width: 1100px) {
+      .inspector { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kv {
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 9px 12px;
+      height: 62px;
+      overflow: hidden;
+    }
+    .kv span { display: block; color: var(--muted); font-size: 0.74rem; font-weight: 600; }
+    .kv strong {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- TOP: 4. BIT-BY-BIT STEPPER & AUDIO CONTROLS -->
+    <section class="card">
+      <div class="controls">
+        <button id="prevBtn">Prev</button>
+        <button id="nextBtn" class="primary">Next Step</button>
+        <button id="playBtn">Play</button>
+        <button id="resetBtn">Reset</button>
+        <button id="audioToggleBtn" class="audio-toggle" aria-pressed="false">Audio Explain: Off</button>
+        <button id="replayAudioBtn">Replay Audio</button>
+
+        <label class="control-group" for="voiceSelect">
+          <span>Voice</span>
+          <select id="voiceSelect">
+            <option value="">System Default</option>
+          </select>
+        </label>
+
+        <label class="control-group" for="rateSelect">
+          <span>Speed</span>
+          <select id="rateSelect">
+            <option value="0.85">0.85x (Slow)</option>
+            <option value="1" selected>1.0x (Normal)</option>
+            <option value="1.15">1.15x (Brisk)</option>
+            <option value="1.3">1.3x (Fast)</option>
+          </select>
+        </label>
+
+        <select id="presetSelect" aria-label="UART Parity and Baud Scenario">
+          <option value="even8E1">Even Parity (8E1): Send 0xA5 (four 1s -> Parity = 0)</option>
+          <option value="odd8O1">Odd Parity (8O1): Send 0xA5 (four 1s -> Parity = 1)</option>
+          <option value="parityErr">Parity Error Trap (8E1): Send 0xA5 with Parity = 1 (Mismatch!)</option>
+          <option value="baudMismatch">Baud Mismatch: TX 115200 vs RX 9600 (Sample Drift!)</option>
+        </select>
+      </div>
+      <div class="bit-strip" id="bitStrip"></div>
+      <div class="inspector">
+        <div class="kv"><span>Active Bit Slot</span><strong id="infoSymbol">-</strong></div>
+        <div class="kv"><span>Frame Format &amp; Byte</span><strong id="infoFormat">-</strong></div>
+        <div class="kv"><span>TX / RX Baud Rates</span><strong id="infoBaud">-</strong></div>
+        <div class="kv"><span>Parity / Sample Check</span><strong id="infoCheck">-</strong></div>
+        <div class="kv"><span>Line State (TX -&gt; RX)</span><strong id="infoLineState">-</strong></div>
+      </div>
+    </section>
+
+    <!-- MIDDLE: 3. SALEAE-STYLE LOGIC ANALYZER WAVEFORMS -->
+    <section class="card">
+      <div class="card-header">
+        <div class="title">3. Saleae-Style Logic Analyzer — Parity &amp; Baud-Rate Timing Waveforms</div>
+        <div class="meta">Click any bit column to jump • Blue = TX Waveform • Amber/Red Dot = RX Sample Point • Purple = Parity</div>
+      </div>
+      <canvas id="laCanvas" width="1760" height="290"></canvas>
+    </section>
+
+    <!-- BOTTOM: 1. BUS TOPOLOGY (SVG) & 2. INSTRUCTOR, INTUITION & AUDIO SCRIPT -->
+    <div class="bottom-grid">
+      <section class="card">
+        <div class="card-header">
+          <div class="title">1. UART Point-to-Point Link &amp; Baud Clock Independence</div>
+          <div class="meta" id="busStatus">Idle — TX &amp; RX line rests HIGH (1)</div>
+        </div>
+        <svg id="busSvg" viewBox="0 0 960 270" preserveAspectRatio="xMidYMid meet" aria-label="UART Parity and Baud Topology">
+          <line x1="60" y1="26" x2="900" y2="26" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 5" />
+          <text x="20" y="30" fill="#475569" font-size="12" font-weight="700">VCC</text>
+
+          <!-- Independent baud generators -->
+          <rect x="24" y="42" width="160" height="28" rx="6" fill="#e0f2fe" stroke="#0284c7" />
+          <text id="svgTxBaud" x="104" y="60" text-anchor="middle" fill="#0369a1" font-size="11.5" font-weight="800">TX Baud: 9600 bps</text>
+
+          <rect x="776" y="42" width="160" height="28" rx="6" fill="#ecfdf5" stroke="#059669" />
+          <text id="svgRxBaud" x="856" y="60" text-anchor="middle" fill="#047857" font-size="11.5" font-weight="800">RX Baud: 9600 bps</text>
+
+          <!-- No shared clock line -->
+          <rect x="310" y="42" width="340" height="28" rx="6" fill="#f1f5f9" stroke="#cbd5e1" stroke-dasharray="4 3" />
+          <text x="480" y="60" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700">No Shared Clock Wire (Each Side Uses Own Baud)</text>
+
+          <!-- Point-to-point TX -> RX line -->
+          <line id="uartLineSvg" x1="184" y1="126" x2="776" y2="126" stroke="#0284c7" stroke-width="4" />
+          <polygon points="776,126 762,120 762,132" fill="#0284c7" />
+          <text id="svgLineLabel" x="480" y="110" text-anchor="middle" fill="#0284c7" font-size="12.5" font-weight="800">TX -&gt; RX Signal Line (Idle HIGH, Start LOW, LSB-First Data, Parity, Stop HIGH)</text>
+
+          <!-- TX Node -->
+          <g id="txNode">
+            <rect x="24" y="84" width="160" height="96" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="2.5" />
+            <text x="104" y="112" text-anchor="middle" fill="#0f172a" font-size="13.5" font-weight="800">Transmitter (TX)</text>
+            <text x="104" y="134" text-anchor="middle" fill="#475569" font-size="11.5">LSB-First + Parity</text>
+            <text id="svgTxSub" x="104" y="155" text-anchor="middle" fill="#0284c7" font-size="10.5" font-weight="700">Format: 8E1</text>
+          </g>
+
+          <!-- RX Node -->
+          <g id="rxNode">
+            <rect x="776" y="84" width="160" height="96" rx="10" fill="#ffffff" stroke="#059669" stroke-width="2.5" />
+            <text x="856" y="112" text-anchor="middle" fill="#0f172a" font-size="13.5" font-weight="800">Receiver (RX)</text>
+            <text x="856" y="134" text-anchor="middle" fill="#475569" font-size="11.5">Syncs on Start Edge</text>
+            <text id="svgRxSub" x="856" y="155" text-anchor="middle" fill="#059669" font-size="10.5" font-weight="700">Checks Parity &amp; Stop</text>
+          </g>
+
+          <!-- Status Banner -->
+          <rect x="170" y="196" width="620" height="54" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text id="svgBannerTop" x="480" y="218" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="700">Even Parity: total count of 1s across 8 data bits + parity bit = EVEN</text>
+          <text id="svgBannerBot" x="480" y="238" text-anchor="middle" fill="#475569" font-size="11.5">Odd Parity: total count of 1s across 8 data bits + parity bit = ODD</text>
+        </svg>
+      </section>
+
+      <section class="card notes-stack">
+        <div class="card-header" style="margin-bottom: 0;">
+          <div class="title">2. Instructor, Intuition &amp; Audio Script</div>
+          <div class="meta" id="stepCounter">Step 1</div>
+        </div>
+        <div class="note-box bus-note">
+          <div class="note-label">What Happens on the Line</div>
+          <div class="note-text" id="whatHappens"></div>
+        </div>
+        <div class="note-box intuition">
+          <div class="note-label">Intuition Builder (Parity Rule, Baud Drift &amp; Saleae Clue)</div>
+          <div class="note-text" id="intuitionNote"></div>
+        </div>
+        <div class="note-box narration-box">
+          <div class="note-label">Spoken Narration Script</div>
+          <div class="note-text" id="narrationPreview"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    function dataBitNarration(index, bit, byteHex, isMismatch) {
+      const base = index === 0
+        ? `Sending the eight data bits of ${byteHex} in little-endian order—least significant bit first—starting at bit zero: ${bit}.`
+        : index === 7
+          ? `Completing the eight data bits of ${byteHex} at bit seven in little-endian order: ${bit}.`
+          : `Data bit ${index} of ${byteHex}, still least significant bit first: ${bit}.`;
+
+      if (!isMismatch) return base;
+
+      const driftPct = Math.min(95, (index + 1) * 11);
+      return `${base} Because the transmitter runs at one hundred fifteen thousand two hundred baud while the receiver expects ninety-six hundred baud, the receiver's sample window is already drifting by roughly ${driftPct} percent of a bit period.`;
+    }
+
+    function buildUartParityBaudSteps(mode) {
+      const payloadByte = 0xa5; // 10100101b -> four '1' bits (LSB-first: 1,0,1,0,0,1,0,1)
+      const hexByte = "0xA5";
+      const onesInData = payloadByte.toString(2).split("1").length - 1; // 4 ones
+      const evenParityBit = onesInData % 2 === 0 ? 0 : 1; // 0 for 0xA5 (4 ones -> even)
+      const oddParityBit = onesInData % 2 === 0 ? 1 : 0;  // 1 for 0xA5 (4 ones + 1 = 5 -> odd)
+
+      let formatCode = "8E1";
+      let parityType = "Even Parity";
+      let parityBit = evenParityBit;
+      let parityError = false;
+      let baudMismatch = false;
+      let txBaud = "9600 bps";
+      let rxBaud = "9600 bps";
+
+      if (mode === "odd8O1") {
+        formatCode = "8O1";
+        parityType = "Odd Parity";
+        parityBit = oddParityBit;
+      } else if (mode === "parityErr") {
+        formatCode = "8E1 (Err)";
+        parityType = "Even Parity";
+        parityBit = oddParityBit; // intentionally wrong for Even parity!
+        parityError = true;
+      } else if (mode === "baudMismatch") {
+        formatCode = "8N1 (Mismatch)";
+        parityType = "No Parity";
+        parityBit = null;
+        baudMismatch = true;
+        txBaud = "115200 bps";
+        rxBaud = "9600 bps";
+      }
+
+      const steps = [];
+      const spans = [];
+
+      function pushStep(obj) {
+        steps.push(obj);
+        return steps.length - 1;
+      }
+
+      const summaryNarration = mode === "odd8O1"
+        ? "Summary before we begin: we are sending byte hex A5 over a UART eight-O-one link—eight data bits least significant bit first, odd parity, and one stop bit. Byte hex A5 has four ones, which is even, so the odd parity bit is set to one to make a total of five ones—an odd count."
+        : mode === "parityErr"
+          ? "Summary before we begin: we are sending byte hex A5 over an eight-E-one link expecting even parity. Because hex A5 already contains four ones, even parity should be zero—but here the parity bit is set to one, creating a parity mismatch that the receiver flags."
+          : mode === "baudMismatch"
+            ? "Summary before we begin: we are demonstrating a UART baud-rate mismatch where the transmitter sends at one hundred fifteen thousand two hundred baud while the receiver expects ninety-six hundred baud. Without a shared clock wire, the receiver's local bit timer runs much too slowly, causing sample points to drift across bit boundaries."
+            : "Summary before we begin: we are sending byte hex A5 over a UART eight-E-one link—eight data bits least significant bit first, even parity, and one stop bit. Byte hex A5 has four ones—already an even count—so the even parity bit is zero.";
+
+      // 0: START (0)
+      const sIdx = pushStep({
+        name: "START(0)",
+        prevLevel: 1,
+        txLevel: 0,
+        rxSampleLevel: 0,
+        sampleOffset: 0.5,
+        kind: "framing",
+        isErr: false,
+        driver: "TX pulls line LOW (1 -> 0)",
+        checkText: baudMismatch ? "RX syncs on Start falling edge" : `${parityType} active`,
+        what: `START bit (0): Line transitions HIGH -> LOW to begin ${formatCode} frame for ${hexByte}.`,
+        intuition: "The Start falling edge resets the receiver's bit-period counter at the start of every UART frame.",
+        narration: `${summaryNarration} First comes the start bit, pulling the idle high line low so the receiver sees the start of the frame.`
+      });
+      spans.push({ start: sIdx, end: sIdx, label: "START (0)", fill: "#e0f2fe", stroke: "#0284c7", text: "#0369a1" });
+
+      // 1..8: 8 Data Bits LSB-First (D0 -> D7)
+      const dStart = steps.length;
+      for (let i = 0; i < 8; i++) {
+        const bit = (payloadByte >> i) & 1;
+        const prevBit = i === 0 ? 0 : ((payloadByte >> (i - 1)) & 1);
+        // In baudMismatch (115200 TX vs 9600 RX), RX bit period is ~12x wider than TX bit period.
+        // We model progressive sample drift across slots so students see where RX samples!
+        const driftPos = baudMismatch ? Math.min(0.95, 0.14 + i * 0.11) : 0.5;
+        const rxVal = baudMismatch
+          ? ((i * 3 + bit) % 2)
+          : bit;
+        const isBitErr = baudMismatch && (rxVal !== bit);
+
+        pushStep({
+          name: `D${i}(${bit})`,
+          prevLevel: prevBit,
+          txLevel: bit,
+          rxSampleLevel: rxVal,
+          sampleOffset: driftPos,
+          kind: "data",
+          isErr: isBitErr,
+          driver: bit === 0 ? "TX drives LOW (0)" : "TX drives HIGH (1)",
+          checkText: baudMismatch
+            ? `TX=${bit}, RX samples ${rxVal} (drift ${Math.round(driftPos * 100)}%)`
+            : `Running 1s count in data so far`,
+          what: baudMismatch
+            ? `Bit D${i}: TX sends ${bit} at 115200 baud, but RX sample point drifts to ${Math.round(driftPos * 100)}% of slot and reads ${rxVal}!`
+            : `Data bit D${i} = ${bit} of ${hexByte} (LSB-first / little-endian order).`,
+          intuition: baudMismatch
+            ? "When baud rates mismatch, RX samples at the wrong time relative to TX's fast bit transitions, corrupting received bytes."
+            : "UART shifts data bits LSB-first (D0 first). Count the '1' bits as we go to see how parity is formed.",
+          narration: dataBitNarration(i, bit, hexByte, baudMismatch)
+        });
+      }
+      spans.push({
+        start: dStart,
+        end: steps.length - 1,
+        label: `8 Data Bits (LSB-first): ${hexByte}`,
+        fill: "#f1f5f9",
+        stroke: "#334155",
+        text: "#0f172a"
+      });
+
+      // Optional Parity Bit (for 8E1, 8O1, parityErr)
+      if (parityBit !== null) {
+        const prevD7 = (payloadByte >> 7) & 1;
+        const totalOnesWithParity = onesInData + parityBit;
+        const pIdx = pushStep({
+          name: `PAR(${parityBit})`,
+          prevLevel: prevD7,
+          txLevel: parityBit,
+          rxSampleLevel: parityBit,
+          sampleOffset: 0.5,
+          kind: "parity",
+          isErr: parityError,
+          driver: parityBit === 0 ? "TX drives parity 0 (LOW)" : "TX drives parity 1 (HIGH)",
+          checkText: parityError
+            ? `ERR: ${onesInData} data 1s + parity ${parityBit} = ${totalOnesWithParity} (odd, expected even)`
+            : `${onesInData} data 1s + parity ${parityBit} = ${totalOnesWithParity} (${parityType.split(" ")[0]})`,
+          what: parityError
+            ? `PARITY ERROR: Data ${hexByte} has ${onesInData} ones; even parity expects 0, but PAR=${parityBit} makes ${totalOnesWithParity} ones!`
+            : `Parity bit = ${parityBit} (${parityType}): ${onesInData} data ones + parity ${parityBit} = ${totalOnesWithParity} total ones.`,
+          intuition: parityError
+            ? "Parity detects single-bit flips: if the count of '1's across data + parity violates even/odd parity, RX raises a parity error."
+            : "Even parity makes total '1's (data + parity) EVEN; Odd parity makes total '1's (data + parity) ODD. (Parity cannot catch 2-bit flips!)",
+          narration: parityError
+            ? "Here is the parity bit set to one. Because hex A5 already has four ones, even parity requires zero—not one—so the receiver detects a parity error right here."
+            : `Now comes the parity bit set to ${parityBit}. Since hex A5 has four ones and we are using ${parityType.toLowerCase()}, setting parity to ${parityBit} gives a total of ${totalOnesWithParity} ones.`
+        });
+        spans.push({
+          start: pIdx,
+          end: pIdx,
+          label: parityError ? `PAR ERR (${parityBit})` : `PAR (${parityBit})`,
+          fill: parityError ? "#fee2e2" : "#f3e8ff",
+          stroke: parityError ? "#dc2626" : "#7c3aed",
+          text: parityError ? "#991b1b" : "#5b21b6"
+        });
+      }
+
+      // STOP bit (1, or 0 under baud mismatch)
+      const prevBeforeStop = parityBit !== null ? parityBit : ((payloadByte >> 7) & 1);
+      const stopTx = baudMismatch ? 0 : 1;
+      const stopIdx = pushStep({
+        name: baudMismatch ? "STOP(0?)" : "STOP(1)",
+        prevLevel: prevBeforeStop,
+        txLevel: stopTx,
+        rxSampleLevel: baudMismatch ? 0 : 1,
+        sampleOffset: baudMismatch ? 0.88 : 0.5,
+        kind: "framing",
+        isErr: baudMismatch,
+        driver: baudMismatch ? "RX mis-times Stop -> Framing Error" : "TX drives line HIGH (1)",
+        checkText: baudMismatch ? "Framing / Baud Error" : "Valid HIGH Stop bit",
+        what: baudMismatch
+          ? "Baud mismatch shifts RX timing so the expected HIGH Stop bit is missed—producing a framing error and garbled byte."
+          : `STOP bit (1): Line returns HIGH for 1 bit period, completing the ${formatCode} frame.`,
+        intuition: baudMismatch
+          ? "A single baud mismatch often causes both wrong data bits AND a framing error because RX's clock is out of phase with TX."
+          : "The Stop bit always returns the line HIGH so the next frame can begin with a clean HIGH -> LOW Start edge.",
+        narration: baudMismatch
+          ? "Because the baud rates do not match, the receiver's timing is out of sync by the end of the frame, causing a framing error and corrupted data."
+          : `Finally, the stop bit brings the line high to finish the ${formatCode} frame.`
+      });
+      spans.push({
+        start: stopIdx,
+        end: stopIdx,
+        label: baudMismatch ? "ERR" : "STOP (1)",
+        fill: baudMismatch ? "#fee2e2" : "#d1fae5",
+        stroke: baudMismatch ? "#dc2626" : "#059669",
+        text: baudMismatch ? "#991b1b" : "#065f46"
+      });
+
+      // IDLE (1)
+      const idleIdx = pushStep({
+        name: "IDLE(1)",
+        prevLevel: stopTx,
+        txLevel: 1,
+        rxSampleLevel: 1,
+        sampleOffset: 0.5,
+        kind: "framing",
+        isErr: false,
+        driver: "Line rests HIGH (1)",
+        checkText: "Line idle HIGH",
+        what: `IDLE (1): Line rests HIGH until the next Start bit. Summary: ${formatCode} on ${hexByte} (LSB-first).`,
+        intuition: "Parity adds 1 bit of single-bit error detection, while matching baud rates is mandatory for asynchronous timing.",
+        narration: `Now the line rests high in idle. To summarize: parity adds a single-bit check across the eight LSB-first data bits, and both sides must share the same baud rate so the receiver samples each bit cleanly.`
+      });
+      spans.push({ start: idleIdx, end: idleIdx, label: "IDLE (1)", fill: "#eef2ff", stroke: "#4f46e5", text: "#3730a3" });
+
+      return {
+        steps,
+        spans,
+        hexByte,
+        formatCode,
+        parityType,
+        txBaud,
+        rxBaud,
+        parityError,
+        baudMismatch
+      };
+    }
+
+    let mode = "even8E1";
+    let state = buildUartParityBaudSteps(mode);
+    let activeStep = 0;
+    let timer = null;
+    let advanceTimer = null;
+    let speechSeq = 0;
+    let audioEnabled = false;
+    let voicesList = [];
+    let userPickedVoice = false;
+
+    const canvas = document.getElementById("laCanvas");
+    const ctx = canvas.getContext("2d");
+    const bitStrip = document.getElementById("bitStrip");
+    const audioToggleBtn = document.getElementById("audioToggleBtn");
+    const playBtn = document.getElementById("playBtn");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const rateSelect = document.getElementById("rateSelect");
+
+    function findPreferredUkFemaleVoice(voices) {
+      if (!voices || !voices.length) return null;
+      const exact = voices.find((v) => /google\s+uk\s+english\s+female/i.test(v.name));
+      if (exact) return exact;
+      const ukFemale = voices.find(
+        (v) => (v.lang.toLowerCase() === "en-gb" || /uk|british/i.test(v.name)) && /female/i.test(v.name)
+      );
+      if (ukFemale) return ukFemale;
+      const googleUk = voices.find((v) => /google/i.test(v.name) && v.lang.toLowerCase() === "en-gb");
+      if (googleUk) return googleUk;
+      return voices.find((v) => v.lang.toLowerCase().startsWith("en-gb")) || null;
+    }
+
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const available = window.speechSynthesis.getVoices();
+      if (!available.length) return;
+
+      const prevUri = voiceSelect.value;
+      voicesList = available;
+      voiceSelect.innerHTML = `<option value="">System Default</option>`;
+
+      const sorted = [...available].sort((a, b) => {
+        const aEn = a.lang.toLowerCase().startsWith("en") ? 0 : 1;
+        const bEn = b.lang.toLowerCase().startsWith("en") ? 0 : 1;
+        if (aEn !== bEn) return aEn - bEn;
+        return a.name.localeCompare(b.name);
+      });
+
+      sorted.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+
+      if (userPickedVoice && prevUri && sorted.some((v) => v.voiceURI === prevUri)) {
+        voiceSelect.value = prevUri;
+      } else {
+        const preferred = findPreferredUkFemaleVoice(sorted);
+        if (preferred) {
+          voiceSelect.value = preferred.voiceURI;
+        }
+      }
+    }
+
+    if ("speechSynthesis" in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function getSelectedVoice() {
+      if (!voicesList.length) return null;
+      if (voiceSelect.value) {
+        return voicesList.find((v) => v.voiceURI === voiceSelect.value) || null;
+      }
+      return findPreferredUkFemaleVoice(voicesList);
+    }
+
+    function getSpeechRate() {
+      const parsed = parseFloat(rateSelect.value);
+      return Number.isFinite(parsed) ? parsed : 1.0;
+    }
+
+    function clearPlaybackTimers() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      if (advanceTimer) {
+        clearTimeout(advanceTimer);
+        advanceTimer = null;
+      }
+    }
+
+    function stopAutoPlay() {
+      clearPlaybackTimers();
+      playBtn.textContent = "Play";
+    }
+
+    function speakCurrentStep(onComplete = null) {
+      if (advanceTimer) {
+        clearTimeout(advanceTimer);
+        advanceTimer = null;
+      }
+      const rate = getSpeechRate();
+
+      if (!("speechSynthesis" in window)) {
+        if (onComplete) advanceTimer = setTimeout(onComplete, Math.round(2400 / rate));
+        return;
+      }
+
+      const seq = ++speechSeq;
+      window.speechSynthesis.cancel();
+
+      if (!audioEnabled) {
+        if (onComplete) advanceTimer = setTimeout(onComplete, Math.round(1600 / rate));
+        return;
+      }
+
+      const cur = state.steps[activeStep];
+      const utter = new SpeechSynthesisUtterance(cur.narration);
+      const chosenVoice = getSelectedVoice();
+      if (chosenVoice) {
+        utter.voice = chosenVoice;
+        utter.lang = chosenVoice.lang;
+      } else {
+        utter.lang = "en-GB";
+      }
+      utter.rate = rate;
+      utter.pitch = 1.0;
+
+      let finished = false;
+      const done = () => {
+        if (finished || seq !== speechSeq) return;
+        finished = true;
+        if (advanceTimer) {
+          clearTimeout(advanceTimer);
+          advanceTimer = null;
+        }
+        if (onComplete) onComplete();
+      };
+
+      utter.onend = done;
+      utter.onerror = done;
+
+      const wordCount = cur.narration.trim().split(/\s+/).length;
+      const estimatedMs = Math.max(2200, Math.round(((wordCount * 380) + 700) / rate));
+      if (onComplete) {
+        advanceTimer = setTimeout(done, estimatedMs);
+      }
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function drawChamferedCapsule(ctx, x0, x1, yTop, h, fill, stroke, text, textColor, isActive) {
+      const w = x1 - x0;
+      const bevel = Math.min(9, w * 0.18, h * 0.45);
+      const yMid = yTop + h * 0.5;
+      const yBot = yTop + h;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x0 + bevel, yTop);
+      ctx.lineTo(x1 - bevel, yTop);
+      ctx.lineTo(x1, yMid);
+      ctx.lineTo(x1 - bevel, yBot);
+      ctx.lineTo(x0 + bevel, yBot);
+      ctx.lineTo(x0, yMid);
+      ctx.closePath();
+
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = isActive ? 2.4 : 1.4;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+
+      ctx.clip();
+      ctx.fillStyle = textColor;
+      ctx.font = "bold 11px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (w > 22) {
+        ctx.fillText(text, (x0 + x1) * 0.5, yMid + 0.5);
+      }
+      ctx.restore();
+    }
+
+    function drawSaleaeFrameBars(ctx, steps, spans, activeStep, padLeft, slotW) {
+      const barTop = 10;
+      const barH = 26;
+      const barMid = barTop + barH * 0.5;
+
+      ctx.save();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, barMid);
+      ctx.lineTo(padLeft + steps.length * slotW, barMid);
+      ctx.stroke();
+      ctx.restore();
+
+      spans.forEach((sp) => {
+        const x0 = padLeft + sp.start * slotW + 2;
+        const x1 = padLeft + (sp.end + 1) * slotW - 2;
+        const isActive = activeStep >= sp.start && activeStep <= sp.end;
+        const strokeColor = isActive ? "#d97706" : sp.stroke;
+        const fillColor = isActive ? "#fef3c7" : sp.fill;
+        drawChamferedCapsule(ctx, x0, x1, barTop, barH, fillColor, strokeColor, sp.label, sp.text, isActive);
+      });
+    }
+
+    function render(shouldSpeak = false) {
+      const { steps, spans, hexByte, formatCode, parityType, txBaud, rxBaud, baudMismatch } = state;
+      const cur = steps[activeStep];
+
+      document.getElementById("svgTxBaud").textContent = `TX Baud: ${txBaud}`;
+      document.getElementById("svgRxBaud").textContent = `RX Baud: ${rxBaud}`;
+      document.getElementById("svgTxSub").textContent = `Format: ${formatCode} (${hexByte})`;
+      document.getElementById("svgRxSub").textContent = baudMismatch ? "Baud Mismatch Warning!" : "Checks Parity & Stop";
+      document.getElementById("svgBannerTop").textContent = baudMismatch
+        ? `Baud Mismatch: TX at ${txBaud} vs RX at ${rxBaud} causes sample timing drift across bit slots`
+        : "Even Parity: total '1's in 8 data bits + parity bit = EVEN • Odd Parity: total '1's = ODD";
+      document.getElementById("svgBannerBot").textContent = `Active Mode: ${formatCode} (${parityType}) • Byte ${hexByte} sent LSB-first (D0 -> D7)`;
+
+      document.querySelector("#rxNode rect").setAttribute("stroke", cur.isErr ? "#dc2626" : "#059669");
+      document.querySelector("#rxNode rect").setAttribute("fill", cur.isErr ? "#fef2f2" : "#ffffff");
+
+      document.getElementById("busStatus").textContent = `${cur.name} — ${cur.driver}`;
+      document.getElementById("stepCounter").textContent = `Step ${activeStep + 1} of ${steps.length}`;
+      document.getElementById("whatHappens").textContent = cur.what;
+      document.getElementById("intuitionNote").textContent = cur.intuition;
+      document.getElementById("narrationPreview").textContent = cur.narration;
+
+      bitStrip.innerHTML = "";
+      steps.forEach((s, idx) => {
+        const cell = document.createElement("div");
+        cell.className =
+          "bit-cell" +
+          (s.isErr ? " err-cell" : (s.kind === "parity" ? " parity-cell" : (s.kind === "framing" ? " framing-cell" : ""))) +
+          (idx === activeStep ? " active" : "");
+        cell.innerHTML = `<div class="lbl">#${idx + 1}</div><div class="val">${s.name}</div>`;
+        cell.onclick = () => {
+          stopAutoPlay();
+          activeStep = idx;
+          render(true);
+        };
+        bitStrip.appendChild(cell);
+      });
+
+      document.getElementById("infoSymbol").textContent = cur.name;
+      document.getElementById("infoFormat").textContent = `${formatCode} • ${hexByte} (LSB-first)`;
+      document.getElementById("infoBaud").textContent = `TX ${txBaud} / RX ${rxBaud}`;
+      document.getElementById("infoCheck").textContent = cur.checkText;
+      document.getElementById("infoLineState").textContent = `${cur.prevLevel} -> ${cur.txLevel} (${cur.txLevel ? "HIGH" : "LOW"})`;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const padLeft = 84;
+      const slotW = (canvas.width - padLeft - 24) / steps.length;
+      const highY = 106;
+      const lowY = 220;
+
+      drawSaleaeFrameBars(ctx, steps, spans, activeStep, padLeft, slotW);
+
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.moveTo(padLeft, highY);
+      ctx.lineTo(padLeft + steps.length * slotW, highY);
+      ctx.moveTo(padLeft, lowY);
+      ctx.lineTo(padLeft + steps.length * slotW, lowY);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "#0284c7";
+      ctx.font = "bold 13px monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("TX/RX", 16, 166);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "bold 11px monospace";
+      ctx.fillText("1 (HIGH)", 16, highY + 4);
+      ctx.fillText("0 (LOW)", 16, lowY + 4);
+
+      steps.forEach((s, i) => {
+        const x0 = padLeft + i * slotW;
+        const sampleX = x0 + slotW * (s.sampleOffset ?? 0.5);
+        const x1 = x0 + slotW;
+
+        if (i === activeStep) {
+          ctx.fillStyle = s.isErr ? "rgba(220, 38, 38, 0.16)" : "rgba(217, 119, 6, 0.14)";
+          ctx.fillRect(x0, 44, slotW, 202);
+        }
+
+        ctx.fillStyle = s.isErr
+          ? "#fee2e2"
+          : s.kind === "parity"
+            ? "#f3e8ff"
+            : s.kind === "framing"
+              ? "#eef2ff"
+              : (i === activeStep ? "#fef3c7" : "#e2e8f0");
+        ctx.fillRect(x0 + 2, 46, slotW - 4, 18);
+        ctx.strokeStyle = s.isErr ? "#dc2626" : (s.kind === "parity" ? "#7c3aed" : (i === activeStep ? "#d97706" : "#cbd5e1"));
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 2, 46, slotW - 4, 18);
+
+        ctx.fillStyle = s.isErr ? "#b91c1c" : (s.kind === "parity" ? "#5b21b6" : "#0f172a");
+        ctx.font = "bold 9.5px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(s.name, x0 + slotW * 0.5, 59);
+
+        // RX sample marker line
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = s.isErr ? "#fca5a5" : "#cbd5e1";
+        ctx.beginPath();
+        ctx.moveTo(sampleX, 72);
+        ctx.lineTo(sampleX, 240);
+        ctx.stroke();
+        ctx.restore();
+
+        // RX sample dot
+        ctx.beginPath();
+        ctx.arc(sampleX, s.rxSampleLevel ? highY : lowY, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = s.isErr ? "#dc2626" : "#d97706";
+        ctx.fill();
+
+        // TX waveform line
+        const yPrev = s.prevLevel ? highY : lowY;
+        const yCurr = s.txLevel ? highY : lowY;
+        const edgeX = x0 + 8;
+
+        ctx.strokeStyle = s.isErr ? "#dc2626" : (s.kind === "parity" ? "#7c3aed" : "#0284c7");
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x0, yPrev);
+        ctx.lineTo(edgeX, yPrev);
+        ctx.lineTo(edgeX, yCurr);
+        ctx.lineTo(x1, yCurr);
+        ctx.stroke();
+      });
+
+      if (shouldSpeak) speakCurrentStep();
+    }
+
+    canvas.onclick = (e) => {
+      stopAutoPlay();
+      const rect = canvas.getBoundingClientRect();
+      const clickX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const padLeft = 84;
+      const slotW = (canvas.width - padLeft - 24) / state.steps.length;
+      const idx = Math.floor((clickX - padLeft) / slotW);
+      if (idx >= 0 && idx < state.steps.length) {
+        activeStep = idx;
+        render(true);
+      }
+    };
+
+    document.getElementById("prevBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = Math.max(0, activeStep - 1);
+      render(true);
+    };
+    document.getElementById("nextBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = Math.min(state.steps.length - 1, activeStep + 1);
+      render(true);
+    };
+    document.getElementById("resetBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = 0;
+      speechSeq++;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      render(false);
+    };
+    audioToggleBtn.onclick = () => {
+      audioEnabled = !audioEnabled;
+      audioToggleBtn.classList.toggle("active", audioEnabled);
+      audioToggleBtn.setAttribute("aria-pressed", String(audioEnabled));
+      audioToggleBtn.textContent = audioEnabled ? "Audio Explain: On" : "Audio Explain: Off";
+      if (audioEnabled) speakCurrentStep();
+      else {
+        speechSeq++;
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      }
+    };
+    document.getElementById("replayAudioBtn").onclick = () => {
+      audioEnabled = true;
+      audioToggleBtn.classList.add("active");
+      audioToggleBtn.setAttribute("aria-pressed", "true");
+      audioToggleBtn.textContent = "Audio Explain: On";
+      speakCurrentStep();
+    };
+    voiceSelect.onchange = () => {
+      userPickedVoice = true;
+      if (audioEnabled) speakCurrentStep();
+    };
+    rateSelect.onchange = () => {
+      if (audioEnabled) speakCurrentStep();
+    };
+    playBtn.onclick = () => {
+      if (playBtn.textContent === "Pause") {
+        stopAutoPlay();
+        speechSeq++;
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      } else {
+        playBtn.textContent = "Pause";
+        const runAutoStep = () => {
+          if (playBtn.textContent !== "Pause") return;
+          render(false);
+          speakCurrentStep(() => {
+            if (playBtn.textContent !== "Pause") return;
+            activeStep = activeStep < state.steps.length - 1 ? activeStep + 1 : 0;
+            runAutoStep();
+          });
+        };
+        runAutoStep();
+      }
+    };
+    document.getElementById("presetSelect").onchange = (e) => {
+      stopAutoPlay();
+      mode = e.target.value;
+      state = buildUartParityBaudSteps(mode);
+      activeStep = 0;
+      render(true);
+    };
+
+    render(false);
+  </script>
+</body>
+</html>

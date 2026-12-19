@@ -1,0 +1,2245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NXP S32K3xx — Reset to main() &amp; Host → HSE Signature Verification</title>
+  <style>
+    :root {
+      --bg-canvas: #f4f7fb;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --ink-primary: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #64748b;
+      --border-light: #e2e8f0;
+      --border-mid: #cbd5e1;
+
+      --c-m7: #0284c7;
+      --c-m7-soft: #e0f2fe;
+      --c-bus: #0d9488;
+      --c-bus-soft: #ccfbf1;
+      --c-mem: #15803d;
+      --c-mem-soft: #dcfce7;
+      --c-mu: #7c3aed;
+      --c-mu-soft: #ede9fe;
+      --c-reset: #d97706;
+      --c-reset-soft: #fef3c7;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.07);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 14px;
+      --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Sticky Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 22px;
+      min-height: 62px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-light);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      flex: 0 0 auto;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #0369a1;
+      background: var(--c-m7-soft);
+      border: 1px solid #bae6fd;
+      padding: 4px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      margin: 1px 0 0;
+      font-size: 12px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .ctrl-select {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-mid);
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ctrl-select:hover, .ctrl-select:focus {
+      border-color: var(--c-m7);
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.12);
+    }
+
+    #topicSelect {
+      font-weight: 600;
+      min-width: 245px;
+      border-color: #94a3b8;
+      background: var(--bg-subtle);
+    }
+
+    #voiceSelect {
+      max-width: 195px;
+    }
+
+    .btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-mid);
+      background: var(--bg-card);
+      color: var(--ink-primary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      border-color: #94a3b8;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-speak.is-speaking {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      color: #b91c1c;
+    }
+
+    .rate-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-light);
+      background: var(--bg-subtle);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .rate-box input[type="range"] {
+      width: 74px;
+      accent-color: var(--c-m7);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .rate-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      min-width: 38px;
+      text-align: right;
+    }
+
+    /* Transport Strip */
+    .transport-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 9px 22px;
+      min-height: 52px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .transport-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .btn-autoplay.is-playing {
+      background: #0d9488;
+      border-color: #0d9488;
+      color: #ffffff;
+    }
+
+    .step-counter {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      white-space: nowrap;
+    }
+
+    .step-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      padding: 2px 0;
+      flex: 1 1 auto;
+      justify-content: flex-end;
+    }
+
+    .step-pill {
+      flex: 0 0 auto;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border-mid);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+
+    .step-pill:hover {
+      border-color: #64748b;
+      color: var(--ink-primary);
+    }
+
+    .step-pill.is-done {
+      background: #f0fdfa;
+      border-color: #99f6e4;
+      color: #0f766e;
+    }
+
+    .step-pill.is-active {
+      background: var(--ink-primary);
+      border-color: var(--ink-primary);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+
+    .step-pill-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      opacity: 0.85;
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      max-width: 2480px;
+      margin: 0 auto;
+      padding: 16px 22px 22px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.54fr) minmax(380px, 0.96fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .col-left, .col-right {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      height: 44px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .card-kicker {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--c-m7);
+      background: var(--c-m7-soft);
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-hint {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+
+    /* Fixed-height Topology & Packet Canvas Stage */
+    .topology-stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 500px;
+      background: #ffffff;
+      user-select: none;
+    }
+
+    .topology-stage-wrap svg,
+    .topology-stage-wrap canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .topology-stage-wrap canvas {
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .topology-stage-wrap svg {
+      z-index: 2;
+    }
+
+    .clickable-node,
+    .clickable-bus {
+      cursor: pointer;
+    }
+
+    .clickable-node .node-box {
+      transition: stroke 0.15s ease, stroke-width 0.15s ease, filter 0.15s ease;
+    }
+
+    .clickable-node:hover .node-box {
+      filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.14));
+      stroke-width: 2.2;
+    }
+
+    .clickable-node.is-active .node-box {
+      stroke-width: 2.6;
+      filter: drop-shadow(0 0 8px rgba(2, 132, 199, 0.24));
+    }
+
+    .clickable-node:not(.is-active) {
+      opacity: 0.72;
+    }
+
+    .clickable-node.is-active {
+      opacity: 1;
+    }
+
+    .bus-visible-line {
+      transition: stroke-width 0.15s ease, opacity 0.15s ease;
+    }
+
+    .clickable-bus:hover .bus-visible-line {
+      stroke-width: 6.5;
+    }
+
+    .clickable-bus.is-active .bus-visible-line {
+      stroke-width: 6.5;
+    }
+
+    .clickable-bus:not(.is-active) .bus-visible-line {
+      opacity: 0.45;
+    }
+
+    /* Bus Trunks & Flow Alignment Reference Box inside Stage Bottom-Left */
+    .bus-ref-box {
+      position: absolute;
+      left: 16px;
+      bottom: 14px;
+      width: 584px;
+      height: 82px;
+      z-index: 4;
+      background: rgba(248, 250, 252, 0.96);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius-sm);
+      padding: 8px 11px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .bus-ref-item {
+      border-left: 3px solid #94a3b8;
+      padding-left: 7px;
+      min-width: 0;
+    }
+
+    .bus-ref-item[data-bus="sys_bus"] { border-left-color: var(--c-bus); }
+    .bus-ref-item[data-bus="mu_bus"] { border-left-color: var(--c-mu); }
+    .bus-ref-item[data-bus="sup_bus"] { border-left-color: var(--c-reset); }
+
+    .bus-ref-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bus-ref-desc {
+      font-size: 10.5px;
+      color: var(--ink-secondary);
+      line-height: 1.3;
+      margin-top: 2px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Compact Span Bar (Fixed Height) */
+    .span-bar-box {
+      height: 104px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: var(--bg-card);
+    }
+
+    .span-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .span-label-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .span-legend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--ink-secondary);
+      flex-wrap: wrap;
+    }
+
+    .legend-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .legend-dot i {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .span-track {
+      position: relative;
+      height: 28px;
+      width: 100%;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .span-segment {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      border-radius: 4px;
+      padding: 0 7px;
+      display: flex;
+      align-items: center;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+      transition: left 0.22s ease, width 0.22s ease, background-color 0.22s ease;
+    }
+
+    .span-axis {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+
+    /* Right Column: Fixed-Height Synced Flowchart Stage */
+    .flowchart-stage {
+      height: 432px;
+      padding: 8px 12px;
+      background: #ffffff;
+    }
+
+    .flowchart-stage svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .flow-node-group {
+      cursor: pointer;
+    }
+
+    .flow-node-rect {
+      transition: fill 0.15s ease, stroke 0.15s ease, filter 0.15s ease;
+    }
+
+    .flow-node-group:hover .flow-node-rect {
+      filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.12));
+    }
+
+    /* Right Column: Fixed-Height Spoken Narration Strip */
+    .narration-strip {
+      height: 188px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-card);
+    }
+
+    .narration-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      height: 38px;
+      padding: 0 14px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+      flex: 0 0 auto;
+    }
+
+    .narration-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink-primary);
+    }
+
+    .speech-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .narration-body {
+      flex: 1 1 auto;
+      padding: 12px 15px;
+      overflow-y: auto;
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: var(--ink-primary);
+    }
+
+    .narration-step-heading {
+      font-weight: 700;
+      color: var(--ink-primary);
+      margin: 0 0 5px;
+      font-size: 13.5px;
+    }
+
+    .narration-text {
+      margin: 0;
+      color: #1e293b;
+    }
+
+    /* Interactive Inspector Modal */
+    .inspector-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .inspector-backdrop.is-open {
+      display: flex;
+    }
+
+    .inspector-dialog {
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      animation: modalFade 0.14s ease-out;
+    }
+
+    @keyframes modalFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .inspector-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .inspector-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #0369a1;
+    }
+
+    .inspector-close {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-mid);
+      background: #ffffff;
+      color: var(--ink-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .inspector-close:hover {
+      background: #f1f5f9;
+    }
+
+    .inspector-content {
+      padding: 16px 18px 20px;
+    }
+
+    .inspector-title {
+      margin: 0 0 10px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .inspector-desc {
+      margin: 0 0 12px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: #1e293b;
+    }
+
+    .inspector-meta {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1180px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .topology-stage-wrap {
+        height: 470px;
+      }
+      .bus-ref-box {
+        width: calc(100% - 32px);
+      }
+      .flowchart-stage {
+        height: 416px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .topbar {
+        padding: 10px 14px;
+      }
+      .transport-bar {
+        padding: 8px 14px;
+        flex-wrap: wrap;
+      }
+      .workspace {
+        padding: 12px 14px 18px;
+      }
+      .topology-stage-wrap {
+        height: 430px;
+      }
+      .bus-ref-box {
+        height: 76px;
+        grid-template-columns: 1fr;
+        gap: 4px;
+        overflow-y: auto;
+      }
+      .span-bar-box {
+        height: 118px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Sticky Header -->
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="brand-badge">NXP S32K3xx</span>
+      <div class="brand-text">
+        <h1 class="brand-title">Startup Reset &amp; HSE Signature Verification Studio</h1>
+        <p class="brand-sub">Scoped to (1) Reset sequence before main() and (2) Host (M7) → HSE signature verification</p>
+      </div>
+    </div>
+
+    <div class="controls-group">
+      <select id="topicSelect" class="ctrl-select" aria-label="Select S32K3xx learning topic">
+        <option value="reset_to_main">1. Reset Sequence Before main()</option>
+        <option value="hse_sig_verify">2. Host (M7) → HSE Signature Verification</option>
+      </select>
+
+      <button id="speakBtn" type="button" class="btn btn-speak" aria-label="Speak current step">
+        <span>🔊 Speak Step</span>
+      </button>
+
+      <button id="stopBtn" type="button" class="btn btn-stop" aria-label="Stop speech">
+        <span>⏹ Stop</span>
+      </button>
+
+      <select id="voiceSelect" class="ctrl-select" aria-label="Select speech synthesis voice">
+        <option value="">Auto Voice (en-GB Female pref.)</option>
+      </select>
+
+      <label class="rate-box" for="rateSlider" title="Speech playback rate">
+        <span>Rate</span>
+        <input id="rateSlider" type="range" min="0.75" max="1.35" step="0.05" value="1.00" />
+        <span id="rateValue" class="rate-val">1.00x</span>
+      </label>
+    </div>
+  </header>
+
+  <!-- Transport Strip -->
+  <nav class="transport-bar" aria-label="Step transport controls">
+    <div class="transport-left">
+      <button id="prevBtn" type="button" class="btn">◀ Prev</button>
+      <button id="nextBtn" type="button" class="btn">Next ▶</button>
+      <button id="autoPlayBtn" type="button" class="btn btn-autoplay">▶ Auto-Play</button>
+      <span id="stepCounter" class="step-counter">Step 1 / 6</span>
+    </div>
+
+    <div id="stepPills" class="step-pills" role="tablist" aria-label="Steps 1 to 6"></div>
+  </nav>
+
+  <!-- Two-Column Workspace -->
+  <main class="workspace">
+    <!-- Left Column -->
+    <section class="col-left">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span id="stageKicker" class="card-kicker">RESET · OVERVIEW</span>
+            <h2 id="stageTitle" class="card-title">Reset Sequence Before main() Across Reset Supervision &amp; System Buses</h2>
+          </div>
+          <span class="card-hint">Click any bus trunk or module to inspect</span>
+        </div>
+
+        <div id="topologyStage" class="topology-stage-wrap">
+          <svg id="topologySvg" viewBox="0 0 920 500" preserveAspectRatio="none" role="img" aria-label="S32K3xx bus topology and hardware modules">
+            <defs>
+              <marker id="arrowSys" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#0d9488" />
+              </marker>
+              <marker id="arrowMu" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#7c3aed" />
+              </marker>
+              <marker id="arrowSup" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#d97706" />
+              </marker>
+            </defs>
+
+            <!-- Subtle Grid -->
+            <g opacity="0.28">
+              <line x1="0" y1="100" x2="920" y2="100" stroke="#e2e8f0" stroke-width="1" />
+              <line x1="0" y1="200" x2="920" y2="200" stroke="#e2e8f0" stroke-width="1" />
+              <line x1="0" y1="300" x2="920" y2="300" stroke="#e2e8f0" stroke-width="1" />
+              <line x1="0" y1="380" x2="920" y2="380" stroke="#e2e8f0" stroke-width="1" />
+            </g>
+
+            <!-- Bus Tap Connectors -->
+            <g stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3,2" fill="none">
+              <!-- M7 to SYS Bus (x=140, y=118 -> 212) -->
+              <line x1="140" y1="118" x2="140" y2="212" />
+              <!-- M7 to MU Bus (x=215, y=118 -> 286) -->
+              <line x1="215" y1="118" x2="215" y2="286" />
+              <!-- Startup RAM to SYS Bus (x=355, y=118 -> 212) -->
+              <line x1="355" y1="118" x2="355" y2="212" />
+              <!-- NVM to SYS Bus (x=545, y=118 -> 212) -->
+              <line x1="545" y1="118" x2="545" y2="212" />
+              <!-- SRAM to SYS Bus (x=765, y=118 -> 212) -->
+              <line x1="765" y1="118" x2="765" y2="212" />
+              <!-- MU to SYS Bus (x=475, y=212 -> 262) & MU Bus (y=286) -->
+              <line x1="475" y1="212" x2="475" y2="262" />
+              <!-- HSE to MU Bus (x=765, y=262 -> 286) -->
+              <line x1="765" y1="262" x2="765" y2="286" />
+              <!-- Reset Ctrl to SUP Bus (x=135 -> 240, y=185) -->
+              <line x1="135" y1="185" x2="240" y2="185" />
+              <!-- Clocks to SUP Bus (x=135 -> 240, y=265) -->
+              <line x1="135" y1="265" x2="240" y2="265" />
+              <!-- Safety Mon to SUP Bus (x=135 -> 240, y=345) -->
+              <line x1="135" y1="345" x2="240" y2="345" />
+              <!-- SUP Bus to M7 Reset/Clock/Safety feed (x=240 -> 225, y=100) -->
+              <line x1="240" y1="158" x2="225" y2="118" />
+            </g>
+
+            <!-- BUS TRUNK 1: AXI / AHB System Bus Trunk (Horizontal, y=212) -->
+            <g id="bus_sys_bus" class="clickable-bus is-active" data-bus="sys_bus" role="button" tabindex="0" aria-label="AXI / AHB System Bus Trunk">
+              <line x1="252" y1="212" x2="885" y2="212" stroke="transparent" stroke-width="20" stroke-linecap="round" />
+              <line class="bus-visible-line" x1="252" y1="212" x2="885" y2="212" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round" />
+              <rect x="262" y="196" width="164" height="15" rx="4" fill="#f0fdfa" stroke="#5eead4" stroke-width="1" />
+              <text x="344" y="207" text-anchor="middle" font-size="10" font-weight="700" fill="#0f766e" font-family="var(--font-mono)">AXI / AHB SYSTEM BUS</text>
+            </g>
+
+            <!-- BUS TRUNK 2: MU / HSE IPC Bus (Horizontal Dashed Bidirectional, y=286) -->
+            <g id="bus_mu_bus" class="clickable-bus is-active" data-bus="mu_bus" role="button" tabindex="0" aria-label="MU / HSE IPC Bus">
+              <line x1="252" y1="286" x2="885" y2="286" stroke="transparent" stroke-width="20" stroke-linecap="round" />
+              <line class="bus-visible-line" x1="252" y1="286" x2="885" y2="286" stroke="#7c3aed" stroke-width="4.5" stroke-dasharray="9,5" stroke-linecap="round" />
+              <rect x="262" y="270" width="142" height="15" rx="4" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1" />
+              <text x="333" y="281" text-anchor="middle" font-size="10" font-weight="700" fill="#6d28d9" font-family="var(--font-mono)">MU / HSE IPC BUS</text>
+            </g>
+
+            <!-- BUS TRUNK 3: Reset / Clock / Safety Bus (Vertical Trunk, x=240) -->
+            <g id="bus_sup_bus" class="clickable-bus is-active" data-bus="sup_bus" role="button" tabindex="0" aria-label="Reset / Clock / Safety Bus">
+              <line x1="240" y1="152" x2="240" y2="378" stroke="transparent" stroke-width="20" stroke-linecap="round" />
+              <line class="bus-visible-line" x1="240" y1="152" x2="240" y2="378" stroke="#d97706" stroke-width="4.5" stroke-linecap="round" />
+              <rect x="192" y="134" width="96" height="16" rx="4" fill="#fffbeb" stroke="#fcd34d" stroke-width="1" />
+              <text x="240" y="145" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b45309" font-family="var(--font-mono)">RST·CLK·SAF</text>
+            </g>
+
+            <!-- MODULE BOXES -->
+            <!-- 1. Arm Cortex-M7 (Host Core) -->
+            <g id="mod_m7" class="clickable-node is-active" data-mod="m7" role="button" tabindex="0" aria-label="Arm Cortex-M7 (Host Core)">
+              <rect class="node-box" x="28" y="34" width="212" height="84" rx="9" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8" />
+              <rect x="28" y="34" width="212" height="22" rx="9" fill="#0284c7" />
+              <rect x="28" y="46" width="212" height="10" fill="#0284c7" />
+              <text x="38" y="49" font-size="10.5" font-weight="700" fill="#ffffff" font-family="var(--font-mono)">HOST CORE</text>
+              <text x="134" y="76" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Arm Cortex-M7 (Host Core)</text>
+              <text x="134" y="95" text-anchor="middle" font-size="10.5" fill="#475569">MSP · Reset_Handler · D-Cache</text>
+              <text x="134" y="109" text-anchor="middle" font-size="10" fill="#0369a1" font-family="var(--font-mono)">VTOR · main() entry</text>
+            </g>
+
+            <!-- 2. Startup Stack & Runtime RAM -->
+            <g id="mod_startup_ram" class="clickable-node is-active" data-mod="startup_ram" role="button" tabindex="0" aria-label="Startup Stack & Runtime RAM">
+              <rect class="node-box" x="262" y="34" width="186" height="84" rx="9" fill="#f0fdf4" stroke="#15803d" stroke-width="1.8" />
+              <rect x="262" y="34" width="186" height="22" rx="9" fill="#15803d" />
+              <rect x="262" y="46" width="186" height="10" fill="#15803d" />
+              <text x="272" y="49" font-size="10.5" font-weight="700" fill="#ffffff" font-family="var(--font-mono)">RUNTIME SECTIONS</text>
+              <text x="355" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Startup Stack &amp; Runtime RAM</text>
+              <text x="355" y="95" text-anchor="middle" font-size="10.5" fill="#475569">Initial MSP · .data · .bss</text>
+              <text x="355" y="109" text-anchor="middle" font-size="10" fill="#15803d" font-family="var(--font-mono)">C Runtime Init Target</text>
+            </g>
+
+            <!-- 3. NVM (PFlash · DFlash · UTEST) -->
+            <g id="mod_nvm" class="clickable-node is-active" data-mod="nvm" role="button" tabindex="0" aria-label="NVM (PFlash · DFlash · UTEST)">
+              <rect class="node-box" x="466" y="34" width="194" height="84" rx="9" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8" />
+              <rect x="466" y="34" width="194" height="22" rx="9" fill="#0d9488" />
+              <rect x="466" y="46" width="194" height="10" fill="#0d9488" />
+              <text x="476" y="49" font-size="10.5" font-weight="700" fill="#ffffff" font-family="var(--font-mono)">NON-VOLATILE MEMORY</text>
+              <text x="563" y="76" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">NVM (PFlash · DFlash · UTEST)</text>
+              <text x="563" y="95" text-anchor="middle" font-size="10.5" fill="#475569">Vector Table · Code · .data Load</text>
+              <text x="563" y="109" text-anchor="middle" font-size="10" fill="#0f766e" font-family="var(--font-mono)">Wait States &amp; ECC Ready</text>
+            </g>
+
+            <!-- 4. System SRAM + ECC -->
+            <g id="mod_sram" class="clickable-node is-active" data-mod="sram" role="button" tabindex="0" aria-label="System SRAM + ECC">
+              <rect class="node-box" x="678" y="34" width="214" height="84" rx="9" fill="#f0fdf4" stroke="#15803d" stroke-width="1.8" />
+              <rect x="678" y="34" width="214" height="22" rx="9" fill="#15803d" />
+              <rect x="678" y="46" width="214" height="10" fill="#15803d" />
+              <text x="688" y="49" font-size="10.5" font-weight="700" fill="#ffffff" font-family="var(--font-mono)">SHARED DMA / IPC RAM</text>
+              <text x="785" y="76" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">System SRAM + ECC</text>
+              <text x="785" y="95" text-anchor="middle" font-size="10.5" fill="#475569">Payload · Signature · Descriptor</text>
+              <text x="785" y="109" text-anchor="middle" font-size="10" fill="#15803d" font-family="var(--font-mono)">ECC Initialized · Cache Coherent</text>
+            </g>
+
+            <!-- 5. Messaging Unit (MU) -->
+            <g id="mod_mu" class="clickable-node is-active" data-mod="mu" role="button" tabindex="0" aria-label="Messaging Unit (MU)">
+              <rect class="node-box" x="430" y="232" width="186" height="44" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8" />
+              <text x="523" y="251" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Messaging Unit (MU)</text>
+              <text x="523" y="266" text-anchor="middle" font-size="10" fill="#6d28d9" font-family="var(--font-mono)">Mailbox · Doorbell · Status IRQ</text>
+            </g>
+
+            <!-- 6. HSE (Hardware Security Engine) -->
+            <g id="mod_hse" class="clickable-node is-active" data-mod="hse" role="button" tabindex="0" aria-label="HSE (Hardware Security Engine)">
+              <rect class="node-box" x="656" y="304" width="236" height="82" rx="9" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8" />
+              <rect x="656" y="304" width="236" height="22" rx="9" fill="#7c3aed" />
+              <rect x="656" y="316" width="236" height="10" fill="#7c3aed" />
+              <text x="666" y="319" font-size="10.5" font-weight="700" fill="#ffffff" font-family="var(--font-mono)">SECURITY SUBSYSTEM</text>
+              <text x="774" y="346" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">HSE (Hardware Security Engine)</text>
+              <text x="774" y="365" text-anchor="middle" font-size="10.5" fill="#475569">Protected Keys · Crypto Verify</text>
+              <text x="774" y="379" text-anchor="middle" font-size="10" fill="#6d28d9" font-family="var(--font-mono)">Reads SRAM · Posts Pass/Fail</text>
+            </g>
+
+            <!-- 7. Reset & POR Supervision -->
+            <g id="mod_reset_ctrl" class="clickable-node is-active" data-mod="reset_ctrl" role="button" tabindex="0" aria-label="Reset & POR Supervision">
+              <rect class="node-box" x="28" y="164" width="107" height="44" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" />
+              <text x="81" y="182" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">Reset &amp; POR</text>
+              <text x="81" y="196" text-anchor="middle" font-size="10" fill="#b45309" font-family="var(--font-mono)">Supervision</text>
+            </g>
+
+            <!-- 8. Startup & System Clocks -->
+            <g id="mod_clocks" class="clickable-node is-active" data-mod="clocks" role="button" tabindex="0" aria-label="Startup & System Clocks">
+              <rect class="node-box" x="28" y="242" width="107" height="44" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" />
+              <text x="81" y="260" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">Startup &amp; Sys</text>
+              <text x="81" y="274" text-anchor="middle" font-size="10" fill="#b45309" font-family="var(--font-mono)">Clocks (FIRC/PLL)</text>
+            </g>
+
+            <!-- 9. CMU & FCCU Monitors -->
+            <g id="mod_safety_mon" class="clickable-node is-active" data-mod="safety_mon" role="button" tabindex="0" aria-label="CMU & FCCU Monitors">
+              <rect class="node-box" x="28" y="320" width="107" height="44" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6" />
+              <text x="81" y="338" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">CMU &amp; FCCU</text>
+              <text x="81" y="352" text-anchor="middle" font-size="10" fill="#b45309" font-family="var(--font-mono)">Fault Monitors</text>
+            </g>
+          </svg>
+
+          <!-- Packet Animation Canvas -->
+          <canvas id="flowCanvas" width="920" height="500"></canvas>
+
+          <!-- Compact Bus Trunks & Flow Alignment Box -->
+          <div class="bus-ref-box" aria-label="Bus trunks and flow alignment">
+            <div class="bus-ref-item" data-bus="sys_bus">
+              <div class="bus-ref-name">AXI / AHB System Bus</div>
+              <div class="bus-ref-desc">Carries vector fetches, code/data transfers, .data/.bss init, and SRAM payload accesses.</div>
+            </div>
+            <div class="bus-ref-item" data-bus="mu_bus">
+              <div class="bus-ref-name">MU / HSE IPC Bus</div>
+              <div class="bus-ref-desc">Carries service descriptors, channel doorbells, and pass/fail status between M7 and HSE.</div>
+            </div>
+            <div class="bus-ref-item" data-bus="sup_bus">
+              <div class="bus-ref-name">Reset / Clock / Safety Bus</div>
+              <div class="bus-ref-desc">Coordinates POR/reset release, startup clock readiness, and CMU/FCCU supervision.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Span Bar -->
+      <div class="card span-bar-box" aria-label="Active step timeline spans">
+        <div class="span-top-row">
+          <span class="span-label-title">Relative Step Timeline Spans</span>
+          <div class="span-legend">
+            <span class="legend-dot"><i style="background:#0284c7"></i>Cortex-M7 / Startup</span>
+            <span class="legend-dot"><i style="background:#0d9488"></i>System Bus / NVM</span>
+            <span class="legend-dot"><i style="background:#15803d"></i>SRAM / RAM</span>
+            <span class="legend-dot"><i style="background:#7c3aed"></i>MU / HSE IPC</span>
+            <span class="legend-dot"><i style="background:#d97706"></i>Reset / Clock / Safety</span>
+          </div>
+        </div>
+        <div id="spanTrack" class="span-track"></div>
+        <div class="span-axis">
+          <span>0% Phase Start</span>
+          <span>25%</span>
+          <span>50%</span>
+          <span>75%</span>
+          <span>100% Phase End</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column -->
+    <section class="col-right">
+      <!-- Synced 6-Node Vertical Flow Chart -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <span class="card-kicker">SYNCED FLOW</span>
+            <h2 id="flowchartHeading" class="card-title">6-Stage Execution Flow</h2>
+          </div>
+          <span class="card-hint">Click any stage to jump</span>
+        </div>
+        <div class="flowchart-stage">
+          <svg id="flowchartSvg" viewBox="0 0 460 416" role="img" aria-label="Synced 6-stage flow chart"></svg>
+        </div>
+      </div>
+
+      <!-- Spoken Narration Strip -->
+      <div class="card narration-strip">
+        <div class="narration-header">
+          <span class="narration-title">Spoken Narration</span>
+          <span id="speechStatus" class="speech-status">Ready · Auto voice</span>
+        </div>
+        <div id="narrationBody" class="narration-body">
+          <p id="narrationHeading" class="narration-step-heading"></p>
+          <p id="narrationText" class="narration-text"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Interactive Inspector Modal -->
+  <div id="inspectorBackdrop" class="inspector-backdrop" role="dialog" aria-modal="true" aria-labelledby="inspectorTitle" aria-hidden="true">
+    <div class="inspector-dialog">
+      <div class="inspector-top">
+        <span id="inspectorKicker" class="inspector-kicker">MODULE · INSPECTOR</span>
+        <button id="inspectorClose" type="button" class="inspector-close" aria-label="Close inspector">✕ Close</button>
+      </div>
+      <div class="inspector-content">
+        <h3 id="inspectorTitle" class="inspector-title"></h3>
+        <p id="inspectorDesc" class="inspector-desc"></p>
+        <p id="inspectorMeta" class="inspector-meta"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // Inspector Metadata (Scoped strictly to Reset-to-main() & HSE Sig Verify)
+      // =========================================================================
+      const INSPECTOR_DATA = {
+        modules: {
+          m7: {
+            kicker: "MODULE · HOST PROCESSOR",
+            title: "Arm Cortex-M7 (Host Core)",
+            desc: "Executes the initial vector fetch (MSP and Reset_Handler) after reset release, runs early startup and C runtime initialization (.data copy and .bss zeroing) before branching to main(), and acts as the Host preparing payloads, D-Cache maintenance, and MU service requests for HSE signature verification.",
+            meta: "Role: Reset entry & Host requester · Buses: AXI/AHB System Bus, MU/HSE IPC, Reset/Clock/Safety"
+          },
+          startup_ram: {
+            kicker: "MODULE · RUNTIME MEMORY",
+            title: "Startup Stack & Runtime RAM",
+            desc: "Holds the initial Main Stack Pointer (MSP) stack frame at startup and receives initialized .data sections copied from NVM alongside zeroed .bss variables during C runtime initialization prior to main().",
+            meta: "Role: Initial MSP stack, .data & .bss sections · Bus: AXI/AHB System Bus"
+          },
+          nvm: {
+            kicker: "MODULE · NON-VOLATILE MEMORY",
+            title: "NVM (PFlash · DFlash · UTEST)",
+            desc: "Stores the reset vector table, Reset_Handler and C runtime code, initialized .data load images, and configuration/UTEST data. Must settle with proper flash wait states and ECC readiness before reliable code and constant reads.",
+            meta: "Role: Reset vectors, startup code & .data source · Bus: AXI/AHB System Bus"
+          },
+          sram: {
+            kicker: "MODULE · SHARED SYSTEM RAM",
+            title: "System SRAM + ECC",
+            desc: "Provides ECC-protected system memory where the Host stages target message/image data, signature bytes, key reference/handle, and the HSE signature-verification service descriptor so both Cortex-M7 and HSE can access consistent data.",
+            meta: "Role: Payload, signature, key handle & descriptor buffer · Bus: AXI/AHB System Bus"
+          },
+          mu: {
+            kicker: "MODULE · INTER-PROCESSOR IPC",
+            title: "Messaging Unit (MU)",
+            desc: "Provides hardware mailbox registers, channel doorbells, and status/interrupt signaling between the Arm Cortex-M7 Host and the HSE security subsystem for submitting signature-verification descriptors and returning results.",
+            meta: "Role: Descriptor doorbell & completion status IPC · Bus: MU / HSE IPC Bus"
+          },
+          hse: {
+            kicker: "MODULE · HARDWARE SECURITY ENGINE",
+            title: "HSE (Hardware Security Engine)",
+            desc: "Dedicated security subsystem that reads the Host's signature-verification descriptor and target data/signature from System SRAM, validates the cryptographic signature using its protected internal key storage, and posts pass/fail status back via MU.",
+            meta: "Role: Cryptographic signature verification & protected keys · Bus: MU / HSE IPC Bus & SRAM access"
+          },
+          reset_ctrl: {
+            kicker: "MODULE · RESET SUPERVISION",
+            title: "Reset & POR Supervision",
+            desc: "Asserts and holds reset across power-on (POR) and reset sources until supply rails and internal supervision stabilize, then releases reset cleanly so startup and vector fetching begin deterministically.",
+            meta: "Role: POR/reset assertion, stabilization & release · Bus: Reset / Clock / Safety Bus"
+          },
+          clocks: {
+            kicker: "MODULE · CLOCK GENERATION",
+            title: "Startup & System Clocks",
+            desc: "Provides the initial startup clock source and configures system/bus/flash clocks with appropriate wait states so Cortex-M7, NVM, and system peripherals operate reliably before and after entering main().",
+            meta: "Role: Startup clock & system clock configuration · Bus: Reset / Clock / Safety Bus"
+          },
+          safety_mon: {
+            kicker: "MODULE · SAFETY MONITORS",
+            title: "CMU & FCCU Monitors",
+            desc: "Clock Monitor Unit (CMU) and Fault Collection and Control Unit (FCCU) supervise clock integrity and hardware fault conditions during reset release, startup execution, and runtime operation.",
+            meta: "Role: Clock & hardware fault supervision · Bus: Reset / Clock / Safety Bus"
+          }
+        },
+        buses: {
+          sys_bus: {
+            kicker: "BUS TRUNK · SYSTEM INTERCONNECT",
+            title: "AXI / AHB System Bus Trunk",
+            desc: "Connects Arm Cortex-M7, Startup Stack & Runtime RAM, NVM, System SRAM + ECC, and Messaging Unit access paths. Carries vector fetches, Reset_Handler and C runtime .data/.bss transfers, and Host/HSE SRAM data accesses.",
+            meta: "Trunk: Horizontal AXI / AHB System Bus · Active in Reset-to-main() and Host → HSE SRAM staging"
+          },
+          mu_bus: {
+            kicker: "BUS TRUNK · SECURITY IPC",
+            title: "MU / HSE IPC Bus",
+            desc: "Carries bidirectional control/doorbell and status signaling across the Messaging Unit (MU) between the Arm Cortex-M7 Host and HSE during signature-verification descriptor submission and pass/fail result reporting.",
+            meta: "Trunk: Horizontal Dashed MU / HSE IPC Bus · Active in Host → HSE signature verification"
+          },
+          sup_bus: {
+            kicker: "BUS TRUNK · SUPERVISION",
+            title: "Reset / Clock / Safety Bus",
+            desc: "Distributes reset release, clock readiness, and CMU/FCCU fault-monitoring coordination across Reset & POR Supervision, Startup & System Clocks, CMU & FCCU Monitors, and the Cortex-M7 startup path.",
+            meta: "Trunk: Vertical Reset / Clock / Safety Bus · Active during reset release and startup supervision"
+          }
+        }
+      };
+
+      // =========================================================================
+      // Topic Data Model: 6 Steps Per Topic
+      // =========================================================================
+      function buildSteps(topic) {
+        if (topic === "reset_to_main") {
+          return [
+            {
+              kicker: "RESET · STEP 1 OF 6",
+              title: "Overview of Reset Before main() Across Reset Supervision & System Buses",
+              flowIndex: 0,
+              activeModules: ["reset_ctrl", "clocks", "safety_mon", "m7", "nvm", "startup_ram"],
+              activeBuses: ["sup_bus", "sys_bus"],
+              flowPaths: [
+                { color: "#d97706", pts: [[81, 186], [240, 186], [240, 158], [225, 118]] },
+                { color: "#0d9488", pts: [[545, 212], [355, 212], [140, 212], [140, 118]] }
+              ],
+              spans: [
+                { label: "Supervision", start: 0, dur: 28, color: "#d97706" },
+                { label: "Clock & NVM", start: 28, dur: 32, color: "#0d9488" },
+                { label: "M7 & C Init", start: 60, dur: 40, color: "#0284c7" }
+              ],
+              narration: "Before main() executes on an NXP S32K3xx device, reset supervision releases reset, startup clocks and NVM stabilize, and Cortex-M7 fetches its initial stack pointer and Reset_Handler over the system bus. Reset_Handler then prepares hardware and clocks, and the C runtime initializes .data and .bss before branching into main()."
+            },
+            {
+              kicker: "RESET · STEP 2 OF 6",
+              title: "Reset Asserts, Settles, and Releases with CMU and FCCU Active",
+              flowIndex: 1,
+              activeModules: ["reset_ctrl", "safety_mon", "clocks", "m7"],
+              activeBuses: ["sup_bus"],
+              flowPaths: [
+                { color: "#d97706", pts: [[81, 186], [240, 186], [240, 265], [135, 265]] },
+                { color: "#d97706", pts: [[81, 342], [240, 342], [240, 158], [225, 118]] }
+              ],
+              spans: [
+                { label: "POR / Reset Assert", start: 0, dur: 35, color: "#d97706" },
+                { label: "CMU & FCCU Arm", start: 35, dur: 35, color: "#d97706" },
+                { label: "Reset Release", start: 70, dur: 30, color: "#0284c7" }
+              ],
+              narration: "Reset & POR Supervision holds reset asserted while power rails and internal regulators settle. CMU and FCCU monitors are armed to watch clock and fault lines, and once stabilization completes, reset releases cleanly along the supervision trunk so the core can start."
+            },
+            {
+              kicker: "RESET · STEP 3 OF 6",
+              title: "Startup Clock & NVM Ready; Cortex-M7 Fetches Initial MSP & Reset_Handler",
+              flowIndex: 2,
+              activeModules: ["clocks", "nvm", "m7", "startup_ram"],
+              activeBuses: ["sup_bus", "sys_bus"],
+              flowPaths: [
+                { color: "#d97706", pts: [[81, 265], [240, 265], [240, 158], [225, 118]] },
+                { color: "#0d9488", pts: [[563, 118], [545, 212], [140, 212], [140, 118]] },
+                { color: "#15803d", pts: [[140, 118], [140, 212], [355, 212], [355, 118]] }
+              ],
+              spans: [
+                { label: "Startup Clock", start: 0, dur: 25, color: "#d97706" },
+                { label: "NVM Vector Read", start: 25, dur: 45, color: "#0d9488" },
+                { label: "MSP & Handler", start: 70, dur: 30, color: "#0284c7" }
+              ],
+              narration: "With the initial startup clock running and NVM ready, Cortex-M7 reads the first two words of the vector table from NVM over the AXI/AHB system bus: the initial Main Stack Pointer for the startup stack and the Reset_Handler entry address."
+            },
+            {
+              kicker: "RESET · STEP 4 OF 6",
+              title: "Reset_Handler Performs Early Hardware, Flash Wait-State & Clock Setup",
+              flowIndex: 3,
+              activeModules: ["m7", "nvm", "clocks", "safety_mon"],
+              activeBuses: ["sys_bus", "sup_bus"],
+              flowPaths: [
+                { color: "#0284c7", pts: [[140, 118], [140, 212], [545, 212], [563, 118]] },
+                { color: "#d97706", pts: [[140, 118], [240, 185], [240, 265], [81, 265]] }
+              ],
+              spans: [
+                { label: "Early HW Setup", start: 0, dur: 35, color: "#0284c7" },
+                { label: "Flash Wait States", start: 35, dur: 35, color: "#0d9488" },
+                { label: "Clock Config", start: 70, dur: 30, color: "#d97706" }
+              ],
+              narration: "Inside Reset_Handler, Cortex-M7 executes early hardware initialization before calling C runtime startup code. It configures flash wait states and system/bus clocks so higher-frequency operation and subsequent memory transfers stay safe and deterministic."
+            },
+            {
+              kicker: "RESET · STEP 5 OF 6",
+              title: "C Runtime Copies Initialized .data from NVM to RAM & Zeroes .bss in RAM",
+              flowIndex: 4,
+              activeModules: ["m7", "nvm", "startup_ram"],
+              activeBuses: ["sys_bus"],
+              flowPaths: [
+                { color: "#0d9488", pts: [[563, 118], [545, 212], [355, 212], [355, 118]] },
+                { color: "#15803d", pts: [[140, 118], [140, 212], [355, 212], [355, 118]] }
+              ],
+              spans: [
+                { label: "NVM → .data Copy", start: 0, dur: 55, color: "#0d9488" },
+                { label: "Zero .bss in RAM", start: 55, dur: 45, color: "#15803d" }
+              ],
+              narration: "Next, the C runtime startup routine copies initialized .data values from NVM into their runtime locations in RAM over the system bus, then writes zeros across the .bss section in RAM so uninitialized static and global variables start at zero."
+            },
+            {
+              kicker: "RESET · STEP 6 OF 6",
+              title: "Recap & Branch Into main()",
+              flowIndex: 5,
+              activeModules: ["m7", "startup_ram", "nvm", "safety_mon"],
+              activeBuses: ["sys_bus", "sup_bus"],
+              flowPaths: [
+                { color: "#15803d", pts: [[355, 118], [355, 212], [140, 212], [140, 118]] },
+                { color: "#0284c7", pts: [[140, 118], [140, 118]] }
+              ],
+              spans: [
+                { label: "Verify Init State", start: 0, dur: 45, color: "#15803d" },
+                { label: "Branch to main()", start: 45, dur: 55, color: "#0284c7" }
+              ],
+              narration: "To recap: reset release, clock and NVM readiness, vector fetch, Reset_Handler hardware and clock setup, and C runtime .data copy and .bss zeroing all finish before control branches into main(), where application execution begins."
+            }
+          ];
+        }
+
+        // Topic 2: hse_sig_verify
+        return [
+          {
+            kicker: "HSE VERIFY · STEP 1 OF 6",
+            title: "Overview of Host (Cortex-M7) → HSE Signature Verification",
+            flowIndex: 0,
+            activeModules: ["m7", "sram", "mu", "hse"],
+            activeBuses: ["sys_bus", "mu_bus"],
+            flowPaths: [
+              { color: "#0d9488", pts: [[140, 118], [140, 212], [765, 212], [785, 118]] },
+              { color: "#7c3aed", pts: [[215, 118], [215, 286], [523, 286], [523, 276], [765, 286], [765, 304]] }
+            ],
+            spans: [
+              { label: "Stage in SRAM", start: 0, dur: 35, color: "#15803d" },
+              { label: "MU Descriptor", start: 35, dur: 30, color: "#7c3aed" },
+              { label: "HSE Verify & Reply", start: 65, dur: 35, color: "#0284c7" }
+            ],
+            narration: "Host signature verification on S32K3xx offloads cryptographic checking from Arm Cortex-M7 to the HSE. The Host stages target data, signature, and key reference in System SRAM, submits a service descriptor over the Messaging Unit, lets HSE verify using a protected key, and reads back the pass or fail result."
+          },
+          {
+            kicker: "HSE VERIFY · STEP 2 OF 6",
+            title: "Host Stages Data, Signature & Key Reference in System SRAM (with D-Cache Maintenance)",
+            flowIndex: 1,
+            activeModules: ["m7", "sram"],
+            activeBuses: ["sys_bus"],
+            flowPaths: [
+              { color: "#0d9488", pts: [[140, 118], [140, 212], [765, 212], [785, 118]] },
+              { color: "#15803d", pts: [[785, 118], [765, 212], [765, 118]] }
+            ],
+            spans: [
+              { label: "Write SRAM Buffers", start: 0, dur: 55, color: "#15803d" },
+              { label: "D-Cache Clean", start: 55, dur: 45, color: "#0284c7" }
+            ],
+            narration: "Cortex-M7 places the target data buffer, signature bytes, and key reference or handle into System SRAM over the system bus. Because Cortex-M7 uses data caching, the Host performs D-Cache maintenance so all staged data and signature bytes are flushed to System SRAM before HSE reads them."
+          },
+          {
+            kicker: "HSE VERIFY · STEP 3 OF 6",
+            title: "Host Writes Signature-Verification Descriptor in SRAM & Rings MU Channel",
+            flowIndex: 2,
+            activeModules: ["m7", "sram", "mu"],
+            activeBuses: ["sys_bus", "mu_bus"],
+            flowPaths: [
+              { color: "#0d9488", pts: [[140, 118], [140, 212], [765, 212], [785, 118]] },
+              { color: "#7c3aed", pts: [[215, 118], [215, 286], [475, 286], [475, 276]] }
+            ],
+            spans: [
+              { label: "Build Descriptor", start: 0, dur: 45, color: "#15803d" },
+              { label: "Ring MU Channel", start: 45, dur: 55, color: "#7c3aed" }
+            ],
+            narration: "Next, the Host populates the signature-verification service descriptor in System SRAM pointing to the data buffer, signature buffer, lengths, and key handle. It then writes the descriptor pointer and rings an MU channel over the MU bus to notify HSE."
+          },
+          {
+            kicker: "HSE VERIFY · STEP 4 OF 6",
+            title: "HSE Reads Descriptor & Target Memory/Signature, Verifies Using Protected Key",
+            flowIndex: 3,
+            activeModules: ["mu", "sram", "hse"],
+            activeBuses: ["mu_bus", "sys_bus"],
+            flowPaths: [
+              { color: "#7c3aed", pts: [[523, 276], [523, 286], [765, 286], [765, 304]] },
+              { color: "#0d9488", pts: [[774, 304], [765, 212], [785, 118]] },
+              { color: "#7c3aed", pts: [[785, 118], [765, 212], [774, 304]] }
+            ],
+            spans: [
+              { label: "Fetch Descriptor", start: 0, dur: 25, color: "#7c3aed" },
+              { label: "Read SRAM & Key", start: 25, dur: 35, color: "#0d9488" },
+              { label: "Crypto Verify", start: 60, dur: 40, color: "#7c3aed" }
+            ],
+            narration: "Triggered by the MU doorbell, HSE reads the service descriptor and fetches the target data and signature from System SRAM. HSE accesses the designated key through its protected key storage—keeping raw key material isolated from Host software—and performs the signature verification."
+          },
+          {
+            kicker: "HSE VERIFY · STEP 5 OF 6",
+            title: "HSE Posts Pass/Fail Verification Status Back via MU to the Host",
+            flowIndex: 4,
+            activeModules: ["hse", "mu", "m7"],
+            activeBuses: ["mu_bus"],
+            flowPaths: [
+              { color: "#7c3aed", pts: [[765, 304], [765, 286], [523, 286], [523, 276]] },
+              { color: "#7c3aed", pts: [[475, 276], [475, 286], [215, 286], [215, 118]] }
+            ],
+            spans: [
+              { label: "Write Status", start: 0, dur: 40, color: "#7c3aed" },
+              { label: "MU IRQ / Poll", start: 40, dur: 30, color: "#7c3aed" },
+              { label: "Host Reads Result", start: 70, dur: 30, color: "#0284c7" }
+            ],
+            narration: "Once verification completes, HSE posts the pass or fail response code back through the Messaging Unit over the MU bus and raises a status or interrupt to Cortex-M7. The Host reads the verification outcome and enforces its security policy accordingly."
+          },
+          {
+            kicker: "HSE VERIFY · STEP 6 OF 6",
+            title: "Recap of the Full Host → HSE Signature-Verification Flow",
+            flowIndex: 5,
+            activeModules: ["m7", "sram", "mu", "hse"],
+            activeBuses: ["sys_bus", "mu_bus"],
+            flowPaths: [
+              { color: "#0d9488", pts: [[140, 118], [140, 212], [765, 212], [785, 118]] },
+              { color: "#7c3aed", pts: [[215, 118], [215, 286], [765, 286], [765, 304]] },
+              { color: "#7c3aed", pts: [[765, 304], [765, 286], [215, 286], [215, 118]] }
+            ],
+            spans: [
+              { label: "SRAM + Cache", start: 0, dur: 33, color: "#15803d" },
+              { label: "MU + HSE Verify", start: 33, dur: 34, color: "#7c3aed" },
+              { label: "MU Pass/Fail", start: 67, dur: 33, color: "#0284c7" }
+            ],
+            narration: "To recap: Cortex-M7 stages data, signature, and key reference in System SRAM with D-Cache maintenance, writes the descriptor and rings MU, lets HSE verify against its protected key, and receives the pass or fail status back over the MU bus."
+          }
+        ];
+      }
+
+      const FLOWCHART_NODES = {
+        reset_to_main: [
+          { title: "1. Reset-to-main() Overview", detail: "POR/reset, clocks, NVM & C runtime", bus: "SUP + SYS BUS" },
+          { title: "2. Reset Assert & Release", detail: "POR settles; CMU & FCCU active", bus: "SUP BUS" },
+          { title: "3. Vector Fetch (MSP & Handler)", detail: "Clock & NVM ready; reads table", bus: "SUP + SYS BUS" },
+          { title: "4. Reset_Handler Early Setup", detail: "Flash wait states & clock setup", bus: "SYS + SUP BUS" },
+          { title: "5. C Runtime (.data & .bss)", detail: "Copy .data NVM→RAM; zero .bss", bus: "SYS BUS" },
+          { title: "6. Recap & Branch to main()", detail: "Runtime ready; enter main()", bus: "SYS + SUP BUS" }
+        ],
+        hse_sig_verify: [
+          { title: "1. Host → HSE Verify Overview", detail: "SRAM staging, MU IPC & HSE check", bus: "SYS + MU BUS" },
+          { title: "2. Stage in System SRAM", detail: "Data, sig, key ref & D-Cache clean", bus: "SYS BUS" },
+          { title: "3. Descriptor & MU Doorbell", detail: "Write descriptor; ring MU channel", bus: "SYS + MU BUS" },
+          { title: "4. HSE Cryptographic Check", detail: "Read SRAM; verify w/ protected key", bus: "MU + SYS BUS" },
+          { title: "5. Return Pass/Fail via MU", detail: "HSE status posted to Host M7", bus: "MU BUS" },
+          { title: "6. Full Flow Recap", detail: "End-to-end M7 ↔ SRAM ↔ MU ↔ HSE", bus: "SYS + MU BUS" }
+        ]
+      };
+
+      // =========================================================================
+      // Application State
+      // =========================================================================
+      const state = {
+        topic: "reset_to_main",
+        stepIndex: 0,
+        autoPlay: false,
+        autoPlayTimer: null,
+        selectedVoiceURI: "",
+        rate: 1.0,
+        isSpeaking: false,
+        utteranceSeq: 0,
+        watchdogTimer: null,
+        pendingSpeakTimer: null,
+        retriedWithDefaultVoice: false
+      };
+
+      // =========================================================================
+      // DOM References
+      // =========================================================================
+      const dom = {
+        topicSelect: document.getElementById("topicSelect"),
+        speakBtn: document.getElementById("speakBtn"),
+        stopBtn: document.getElementById("stopBtn"),
+        voiceSelect: document.getElementById("voiceSelect"),
+        rateSlider: document.getElementById("rateSlider"),
+        rateValue: document.getElementById("rateValue"),
+        prevBtn: document.getElementById("prevBtn"),
+        nextBtn: document.getElementById("nextBtn"),
+        autoPlayBtn: document.getElementById("autoPlayBtn"),
+        stepCounter: document.getElementById("stepCounter"),
+        stepPills: document.getElementById("stepPills"),
+        stageKicker: document.getElementById("stageKicker"),
+        stageTitle: document.getElementById("stageTitle"),
+        topologySvg: document.getElementById("topologySvg"),
+        flowCanvas: document.getElementById("flowCanvas"),
+        spanTrack: document.getElementById("spanTrack"),
+        flowchartHeading: document.getElementById("flowchartHeading"),
+        flowchartSvg: document.getElementById("flowchartSvg"),
+        speechStatus: document.getElementById("speechStatus"),
+        narrationHeading: document.getElementById("narrationHeading"),
+        narrationText: document.getElementById("narrationText"),
+        inspectorBackdrop: document.getElementById("inspectorBackdrop"),
+        inspectorKicker: document.getElementById("inspectorKicker"),
+        inspectorTitle: document.getElementById("inspectorTitle"),
+        inspectorDesc: document.getElementById("inspectorDesc"),
+        inspectorMeta: document.getElementById("inspectorMeta"),
+        inspectorClose: document.getElementById("inspectorClose")
+      };
+
+      function getCurrentSteps() {
+        return buildSteps(state.topic);
+      }
+
+      function getCurrentStep() {
+        const steps = getCurrentSteps();
+        return steps[state.stepIndex] || steps[0];
+      }
+
+      // =========================================================================
+      // Resilient Web Speech (speechSynthesis) Engine
+      // =========================================================================
+      const speechSupported = typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+
+      function pickUkFemaleVoice(voices) {
+        if (!voices || !voices.length) return null;
+        const gbVoices = voices.filter((v) => /en[-_]GB/i.test(v.lang));
+        const femaleKeywords = /(female|hazel|serena|kate|libby|sonia|martha|victoria|susan|charlotte|claire|emma|amy|google uk english female|microsoft libby|microsoft sonia)/i;
+        const maleKeywords = /\b(male|ryan|george|arthur|daniel|oliver|thomas|arthur|google uk english male)\b/i;
+
+        for (const v of gbVoices) {
+          if (femaleKeywords.test(v.name) && !maleKeywords.test(v.name)) {
+            return v;
+          }
+        }
+        if (gbVoices.length > 0) {
+          return gbVoices[0];
+        }
+        const enVoices = voices.filter((v) => /^en[-_]/i.test(v.lang));
+        return enVoices[0] || voices[0];
+      }
+
+      function populateVoices() {
+        if (!speechSupported) {
+          dom.voiceSelect.innerHTML = '<option value="">Speech synthesis unavailable</option>';
+          return;
+        }
+        const voices = window.speechSynthesis.getVoices() || [];
+        const previousSelection = state.selectedVoiceURI;
+        const preferredUkFemale = pickUkFemaleVoice(voices);
+
+        dom.voiceSelect.innerHTML = "";
+        const autoOpt = document.createElement("option");
+        autoOpt.value = "";
+        autoOpt.textContent = preferredUkFemale
+          ? `Auto (${preferredUkFemale.name.slice(0, 22)})`
+          : "Auto (en-GB Female pref.)";
+        dom.voiceSelect.appendChild(autoOpt);
+
+        voices.forEach((voice) => {
+          const opt = document.createElement("option");
+          opt.value = voice.voiceURI;
+          opt.textContent = `${voice.name} (${voice.lang})`;
+          dom.voiceSelect.appendChild(opt);
+        });
+
+        if (previousSelection && voices.some((v) => v.voiceURI === previousSelection)) {
+          dom.voiceSelect.value = previousSelection;
+        } else {
+          state.selectedVoiceURI = "";
+          dom.voiceSelect.value = "";
+        }
+        updateSpeechStatusLabel();
+      }
+
+      function resolveSelectedVoice() {
+        if (!speechSupported) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (state.retriedWithDefaultVoice) {
+          return pickUkFemaleVoice(voices) || null;
+        }
+        if (state.selectedVoiceURI) {
+          const matched = voices.find((v) => v.voiceURI === state.selectedVoiceURI);
+          if (matched) return matched;
+        }
+        return pickUkFemaleVoice(voices);
+      }
+
+      function updateSpeechStatusLabel(customNote) {
+        if (!speechSupported) {
+          dom.speechStatus.textContent = "Speech API unavailable";
+          return;
+        }
+        const voice = resolveSelectedVoice();
+        const voiceLabel = voice ? `${voice.lang}` : "Auto";
+        if (customNote) {
+          dom.speechStatus.textContent = `${customNote} · ${voiceLabel} · ${state.rate.toFixed(2)}x`;
+          return;
+        }
+        if (state.isSpeaking) {
+          dom.speechStatus.textContent = `Speaking step ${state.stepIndex + 1} · ${voiceLabel} · ${state.rate.toFixed(2)}x`;
+        } else {
+          dom.speechStatus.textContent = `Ready · ${voiceLabel} · ${state.rate.toFixed(2)}x`;
+        }
+      }
+
+      function clearSpeechTimers() {
+        if (state.pendingSpeakTimer !== null) {
+          clearTimeout(state.pendingSpeakTimer);
+          state.pendingSpeakTimer = null;
+        }
+        if (state.watchdogTimer !== null) {
+          clearTimeout(state.watchdogTimer);
+          state.watchdogTimer = null;
+        }
+      }
+
+      function syncSpeakButtonUI() {
+        if (state.isSpeaking) {
+          dom.speakBtn.classList.add("is-speaking");
+          dom.speakBtn.innerHTML = "<span>🔊 Speaking...</span>";
+        } else {
+          dom.speakBtn.classList.remove("is-speaking");
+          dom.speakBtn.innerHTML = "<span>🔊 Speak Step</span>";
+        }
+        updateSpeechStatusLabel();
+      }
+
+      function stopSpeech(invalidateSeq = true) {
+        clearSpeechTimers();
+        if (invalidateSeq) {
+          state.utteranceSeq += 1;
+        }
+        state.isSpeaking = false;
+        state.retriedWithDefaultVoice = false;
+        if (speechSupported) {
+          try {
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+            }
+            window.speechSynthesis.cancel();
+          } catch (_) {
+            // Ignore synthesis cancel errors during teardown/switch
+          }
+        }
+        syncSpeakButtonUI();
+      }
+
+      function speakCurrentStep(isRetry = false) {
+        if (!speechSupported) {
+          updateSpeechStatusLabel("Unavailable in browser");
+          return;
+        }
+        const step = getCurrentStep();
+        const textToSpeak = step && step.narration ? step.narration : "";
+        if (!textToSpeak) return;
+
+        clearSpeechTimers();
+        state.utteranceSeq += 1;
+        const seq = state.utteranceSeq;
+        state.retriedWithDefaultVoice = Boolean(isRetry);
+
+        try {
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+          window.speechSynthesis.cancel();
+        } catch (_) {
+          // Safe guard
+        }
+
+        state.isSpeaking = true;
+        syncSpeakButtonUI();
+
+        state.pendingSpeakTimer = window.setTimeout(() => {
+          if (seq !== state.utteranceSeq) return;
+
+          const utterance = new SpeechSynthesisUtterance(textToSpeak);
+          const chosenVoice = resolveSelectedVoice();
+          if (chosenVoice) {
+            utterance.voice = chosenVoice;
+            utterance.lang = chosenVoice.lang;
+          } else {
+            utterance.lang = "en-GB";
+          }
+          utterance.rate = state.rate;
+          utterance.pitch = 1.0;
+
+          // Watchdog in case onend is dropped by browser engine
+          const estimatedMs = Math.max(4500, Math.min(28000, Math.round((textToSpeak.length / (13 * state.rate)) * 1000) + 4500));
+          state.watchdogTimer = window.setTimeout(() => {
+            if (seq !== state.utteranceSeq) return;
+            state.isSpeaking = false;
+            state.retriedWithDefaultVoice = false;
+            syncSpeakButtonUI();
+          }, estimatedMs);
+
+          utterance.onstart = () => {
+            if (seq !== state.utteranceSeq) return;
+            state.isSpeaking = true;
+            syncSpeakButtonUI();
+          };
+
+          utterance.onend = () => {
+            if (seq !== state.utteranceSeq) return;
+            clearSpeechTimers();
+            state.isSpeaking = false;
+            state.retriedWithDefaultVoice = false;
+            syncSpeakButtonUI();
+          };
+
+          utterance.onerror = (event) => {
+            if (seq !== state.utteranceSeq) return;
+            clearSpeechTimers();
+            const errName = event && event.error ? String(event.error) : "";
+            if (errName === "interrupted" || errName === "canceled") {
+              state.isSpeaking = false;
+              state.retriedWithDefaultVoice = false;
+              syncSpeakButtonUI();
+              return;
+            }
+            // Retry once with default/UK voice if a custom voice failed
+            if (!state.retriedWithDefaultVoice && state.selectedVoiceURI) {
+              speakCurrentStep(true);
+              return;
+            }
+            state.isSpeaking = false;
+            state.retriedWithDefaultVoice = false;
+            syncSpeakButtonUI();
+            updateSpeechStatusLabel("Voice error · reset");
+          };
+
+          try {
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+            }
+            window.speechSynthesis.speak(utterance);
+          } catch (_) {
+            clearSpeechTimers();
+            state.isSpeaking = false;
+            state.retriedWithDefaultVoice = false;
+            syncSpeakButtonUI();
+          }
+        }, 65);
+      }
+
+      if (speechSupported) {
+        populateVoices();
+        if (typeof window.speechSynthesis.addEventListener === "function") {
+          window.speechSynthesis.addEventListener("voiceschanged", populateVoices);
+        } else {
+          window.speechSynthesis.onvoiceschanged = populateVoices;
+        }
+      }
+
+      // =========================================================================
+      // Auto-Play Transport
+      // =========================================================================
+      function stopAutoPlay() {
+        state.autoPlay = false;
+        if (state.autoPlayTimer !== null) {
+          clearInterval(state.autoPlayTimer);
+          state.autoPlayTimer = null;
+        }
+        dom.autoPlayBtn.classList.remove("is-playing");
+        dom.autoPlayBtn.textContent = "▶ Auto-Play";
+      }
+
+      function toggleAutoPlay() {
+        if (state.autoPlay) {
+          stopAutoPlay();
+          return;
+        }
+        const steps = getCurrentSteps();
+        if (state.stepIndex >= steps.length - 1) {
+          state.stepIndex = 0;
+          renderAll(true);
+        }
+        state.autoPlay = true;
+        dom.autoPlayBtn.classList.add("is-playing");
+        dom.autoPlayBtn.textContent = "❚❚ Auto-Play";
+
+        state.autoPlayTimer = window.setInterval(() => {
+          const currentSteps = getCurrentSteps();
+          if (state.stepIndex < currentSteps.length - 1) {
+            goToStep(state.stepIndex + 1, { fromAutoPlay: true });
+          } else {
+            stopAutoPlay();
+          }
+        }, 4600);
+      }
+
+      // =========================================================================
+      // Navigation & Topic Switching
+      // =========================================================================
+      function goToStep(index, opts = {}) {
+        const steps = getCurrentSteps();
+        const clamped = Math.max(0, Math.min(steps.length - 1, index));
+        if (!opts.fromAutoPlay) {
+          stopAutoPlay();
+        }
+        stopSpeech(true);
+        state.stepIndex = clamped;
+        renderAll(true);
+      }
+
+      function switchTopic(newTopic) {
+        if (newTopic !== "reset_to_main" && newTopic !== "hse_sig_verify") return;
+        stopAutoPlay();
+        stopSpeech(true);
+        state.topic = newTopic;
+        state.stepIndex = 0;
+        dom.topicSelect.value = newTopic;
+        renderAll(true);
+      }
+
+      // =========================================================================
+      // Rendering: Transport, Topology Highlights, Span Bar, Flowchart, Narration
+      // =========================================================================
+      function renderTransport() {
+        const steps = getCurrentSteps();
+        const total = steps.length;
+        dom.stepCounter.textContent = `Step ${state.stepIndex + 1} / ${total}`;
+        dom.prevBtn.disabled = state.stepIndex <= 0;
+        dom.nextBtn.disabled = state.stepIndex >= total - 1;
+
+        dom.stepPills.innerHTML = "";
+        steps.forEach((step, idx) => {
+          const pill = document.createElement("button");
+          pill.type = "button";
+          pill.className = "step-pill";
+          if (idx < state.stepIndex) pill.classList.add("is-done");
+          if (idx === state.stepIndex) pill.classList.add("is-active");
+          pill.setAttribute("role", "tab");
+          pill.setAttribute("aria-selected", idx === state.stepIndex ? "true" : "false");
+          pill.innerHTML = `<span class="step-pill-num">${idx + 1}</span><span>${step.title.split(":")[0].slice(0, 26)}</span>`;
+          pill.addEventListener("click", () => goToStep(idx));
+          dom.stepPills.appendChild(pill);
+        });
+      }
+
+      function renderTopologyHighlights(step) {
+        dom.stageKicker.textContent = step.kicker;
+        dom.stageTitle.textContent = step.title;
+
+        const activeModSet = new Set(step.activeModules || []);
+        dom.topologySvg.querySelectorAll(".clickable-node").forEach((el) => {
+          const modId = el.getAttribute("data-mod");
+          el.classList.toggle("is-active", activeModSet.has(modId));
+        });
+
+        const activeBusSet = new Set(step.activeBuses || []);
+        dom.topologySvg.querySelectorAll(".clickable-bus").forEach((el) => {
+          const busId = el.getAttribute("data-bus");
+          el.classList.toggle("is-active", activeBusSet.has(busId));
+        });
+      }
+
+      function renderSpanBar(step) {
+        dom.spanTrack.innerHTML = "";
+        const spans = step.spans || [];
+        spans.forEach((sp) => {
+          const seg = document.createElement("div");
+          seg.className = "span-segment";
+          seg.style.left = `${Math.max(0, Math.min(100, sp.start))}%`;
+          seg.style.width = `${Math.max(6, Math.min(100 - sp.start, sp.dur))}%`;
+          seg.style.backgroundColor = sp.color || "#0284c7";
+          seg.title = `${sp.label} (${sp.start}% – ${Math.min(100, sp.start + sp.dur)}%)`;
+          seg.textContent = sp.label;
+          dom.spanTrack.appendChild(seg);
+        });
+      }
+
+      function renderFlowchart(step) {
+        const nodes = FLOWCHART_NODES[state.topic] || FLOWCHART_NODES.reset_to_main;
+        dom.flowchartHeading.textContent = state.topic === "reset_to_main"
+          ? "Reset-to-main() 6-Stage Flow"
+          : "Host → HSE Signature 6-Stage Flow";
+
+        const svgNS = "http://www.w3.org/2000/svg";
+        dom.flowchartSvg.innerHTML = "";
+
+        const defs = document.createElementNS(svgNS, "defs");
+        const marker = document.createElementNS(svgNS, "marker");
+        marker.setAttribute("id", "flowDownArrow");
+        marker.setAttribute("viewBox", "0 0 10 10");
+        marker.setAttribute("refX", "6");
+        marker.setAttribute("refY", "5");
+        marker.setAttribute("markerWidth", "5.5");
+        marker.setAttribute("markerHeight", "5.5");
+        marker.setAttribute("orient", "auto");
+        const mPath = document.createElementNS(svgNS, "path");
+        mPath.setAttribute("d", "M 0 1.5 L 8 5 L 0 8.5 z");
+        mPath.setAttribute("fill", "#64748b");
+        marker.appendChild(mPath);
+        defs.appendChild(marker);
+        dom.flowchartSvg.appendChild(defs);
+
+        const startY = 8;
+        const rowH = 54;
+        const gapY = 14;
+        const boxX = 12;
+        const boxW = 436;
+
+        nodes.forEach((node, idx) => {
+          const y = startY + idx * (rowH + gapY);
+          const isCurrent = idx === state.stepIndex;
+          const isDone = idx < state.stepIndex;
+
+          // Connector arrow to next node
+          if (idx < nodes.length - 1) {
+            const line = document.createElementNS(svgNS, "line");
+            line.setAttribute("x1", String(boxX + boxW / 2));
+            line.setAttribute("y1", String(y + rowH + 1));
+            line.setAttribute("x2", String(boxX + boxW / 2));
+            line.setAttribute("y2", String(y + rowH + gapY - 2));
+            line.setAttribute("stroke", isDone ? "#0d9488" : "#94a3b8");
+            line.setAttribute("stroke-width", "1.6");
+            line.setAttribute("marker-end", "url(#flowDownArrow)");
+            dom.flowchartSvg.appendChild(line);
+          }
+
+          const g = document.createElementNS(svgNS, "g");
+          g.classList.add("flow-node-group");
+          g.setAttribute("role", "button");
+          g.setAttribute("tabindex", "0");
+          g.setAttribute("aria-label", `Jump to ${node.title}`);
+          g.addEventListener("click", () => goToStep(idx));
+          g.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              goToStep(idx);
+            }
+          });
+
+          const rect = document.createElementNS(svgNS, "rect");
+          rect.classList.add("flow-node-rect");
+          rect.setAttribute("x", String(boxX));
+          rect.setAttribute("y", String(y));
+          rect.setAttribute("width", String(boxW));
+          rect.setAttribute("height", String(rowH));
+          rect.setAttribute("rx", "8");
+
+          if (isCurrent) {
+            rect.setAttribute("fill", "#f0f9ff");
+            rect.setAttribute("stroke", "#0284c7");
+            rect.setAttribute("stroke-width", "2.2");
+          } else if (isDone) {
+            rect.setAttribute("fill", "#f0fdfa");
+            rect.setAttribute("stroke", "#5eead4");
+            rect.setAttribute("stroke-width", "1.4");
+          } else {
+            rect.setAttribute("fill", "#f8fafc");
+            rect.setAttribute("stroke", "#cbd5e1");
+            rect.setAttribute("stroke-width", "1.2");
+          }
+          g.appendChild(rect);
+
+          // Left status indicator bar
+          const accent = document.createElementNS(svgNS, "rect");
+          accent.setAttribute("x", String(boxX));
+          accent.setAttribute("y", String(y));
+          accent.setAttribute("width", "6");
+          accent.setAttribute("height", String(rowH));
+          accent.setAttribute("rx", "3");
+          accent.setAttribute("fill", isCurrent ? "#0284c7" : (isDone ? "#0d9488" : "#cbd5e1"));
+          g.appendChild(accent);
+
+          // Stage Title
+          const titleTxt = document.createElementNS(svgNS, "text");
+          titleTxt.setAttribute("x", String(boxX + 16));
+          titleTxt.setAttribute("y", String(y + 21));
+          titleTxt.setAttribute("font-size", "12");
+          titleTxt.setAttribute("font-weight", "700");
+          titleTxt.setAttribute("fill", isCurrent ? "#0369a1" : "#0f172a");
+          titleTxt.textContent = node.title;
+          g.appendChild(titleTxt);
+
+          // Stage Detail
+          const subTxt = document.createElementNS(svgNS, "text");
+          subTxt.setAttribute("x", String(boxX + 16));
+          subTxt.setAttribute("y", String(y + 40));
+          subTxt.setAttribute("font-size", "10.5");
+          subTxt.setAttribute("fill", "#475569");
+          subTxt.textContent = node.detail;
+          g.appendChild(subTxt);
+
+          // Bus Alignment Badge on Right
+          const badgeW = 98;
+          const badgeH = 20;
+          const badgeX = boxX + boxW - badgeW - 10;
+          const badgeY = y + 17;
+
+          const badgeRect = document.createElementNS(svgNS, "rect");
+          badgeRect.setAttribute("x", String(badgeX));
+          badgeRect.setAttribute("y", String(badgeY));
+          badgeRect.setAttribute("width", String(badgeW));
+          badgeRect.setAttribute("height", String(badgeH));
+          badgeRect.setAttribute("rx", "5");
+          badgeRect.setAttribute("fill", isCurrent ? "#0284c7" : (isDone ? "#ccfbf1" : "#e2e8f0"));
+          g.appendChild(badgeRect);
+
+          const badgeTxt = document.createElementNS(svgNS, "text");
+          badgeTxt.setAttribute("x", String(badgeX + badgeW / 2));
+          badgeTxt.setAttribute("y", String(badgeY + 13.5));
+          badgeTxt.setAttribute("text-anchor", "middle");
+          badgeTxt.setAttribute("font-size", "9");
+          badgeTxt.setAttribute("font-weight", "700");
+          badgeTxt.setAttribute("font-family", "var(--font-mono)");
+          badgeTxt.setAttribute("fill", isCurrent ? "#ffffff" : (isDone ? "#0f766e" : "#334155"));
+          badgeTxt.textContent = node.bus;
+          g.appendChild(badgeTxt);
+
+          dom.flowchartSvg.appendChild(g);
+        });
+      }
+
+      function renderNarration(step) {
+        dom.narrationHeading.textContent = `${step.kicker} — ${step.title}`;
+        dom.narrationText.textContent = step.narration;
+        updateSpeechStatusLabel();
+      }
+
+      function renderAll(resetAnimPhase = false) {
+        const step = getCurrentStep();
+        renderTransport();
+        renderTopologyHighlights(step);
+        renderSpanBar(step);
+        renderFlowchart(step);
+        renderNarration(step);
+        if (resetAnimPhase) {
+          animStartTime = performance.now();
+        }
+      }
+
+      // =========================================================================
+      // Canvas Packet Animation Loop along flowPaths Polylines
+      // =========================================================================
+      const ctx = dom.flowCanvas.getContext("2d");
+      let animStartTime = performance.now();
+
+      function computePolylineLength(pts) {
+        let total = 0;
+        for (let i = 1; i < pts.length; i++) {
+          const dx = pts[i][0] - pts[i - 1][0];
+          const dy = pts[i][1] - pts[i - 1][1];
+          total += Math.hypot(dx, dy);
+        }
+        return total;
+      }
+
+      function samplePolylineAt(pts, dist) {
+        if (!pts || !pts.length) return null;
+        if (pts.length === 1) return { x: pts[0][0], y: pts[0][1] };
+        let remaining = dist;
+        for (let i = 1; i < pts.length; i++) {
+          const x0 = pts[i - 1][0];
+          const y0 = pts[i - 1][1];
+          const x1 = pts[i][0];
+          const y1 = pts[i][1];
+          const segLen = Math.hypot(x1 - x0, y1 - y0);
+          if (remaining <= segLen || i === pts.length - 1) {
+            const t = segLen > 0 ? Math.max(0, Math.min(1, remaining / segLen)) : 0;
+            return { x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t };
+          }
+          remaining -= segLen;
+        }
+        return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] };
+      }
+
+      function drawFlowCanvas(now) {
+        const w = dom.flowCanvas.width;
+        const h = dom.flowCanvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const step = getCurrentStep();
+        const paths = step.flowPaths || [];
+        const elapsedSec = (now - animStartTime) / 1000;
+
+        paths.forEach((fp, pathIdx) => {
+          const pts = fp.pts;
+          if (!pts || pts.length < 2) return;
+          const color = fp.color || "#0284c7";
+          const totalLen = computePolylineLength(pts);
+          if (totalLen < 2) return;
+
+          // Subtle guide trace
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length; i++) {
+            ctx.lineTo(pts[i][0], pts[i][1]);
+          }
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.24;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([5, 5]);
+          ctx.stroke();
+          ctx.restore();
+
+          // Animate 2 glowing packet dots along each polyline
+          const speedPxPerSec = 155;
+          const packetCount = 2;
+          for (let p = 0; p < packetCount; p++) {
+            const phaseOffset = (p / packetCount) + pathIdx * 0.22;
+            const progress = ((elapsedSec * speedPxPerSec) / totalLen + phaseOffset) % 1;
+            const pos = samplePolylineAt(pts, progress * totalLen);
+            if (!pos) continue;
+
+            // Outer glow
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, 8.5, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.globalAlpha = 0.25;
+            ctx.fill();
+
+            // Core packet dot
+            ctx.beginPath();
+            ctx.arc(pos.x, pos.y, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.globalAlpha = 0.96;
+            ctx.fill();
+
+            // Inner white highlight
+            ctx.beginPath();
+            ctx.arc(pos.x - 1.2, pos.y - 1.2, 1.6, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.globalAlpha = 0.85;
+            ctx.fill();
+            ctx.restore();
+          }
+        });
+
+        requestAnimationFrame(drawFlowCanvas);
+      }
+
+      // =========================================================================
+      // Interactive Inspector Modal
+      // =========================================================================
+      function openInspector(kind, id) {
+        const entry = kind === "bus" ? INSPECTOR_DATA.buses[id] : INSPECTOR_DATA.modules[id];
+        if (!entry) return;
+        dom.inspectorKicker.textContent = entry.kicker;
+        dom.inspectorTitle.textContent = entry.title;
+        dom.inspectorDesc.textContent = entry.desc;
+        dom.inspectorMeta.textContent = entry.meta;
+        dom.inspectorBackdrop.classList.add("is-open");
+        dom.inspectorBackdrop.setAttribute("aria-hidden", "false");
+        dom.inspectorClose.focus();
+      }
+
+      function closeInspector() {
+        dom.inspectorBackdrop.classList.remove("is-open");
+        dom.inspectorBackdrop.setAttribute("aria-hidden", "true");
+      }
+
+      dom.topologySvg.querySelectorAll(".clickable-node").forEach((el) => {
+        const modId = el.getAttribute("data-mod");
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openInspector("module", modId);
+        });
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openInspector("module", modId);
+          }
+        });
+      });
+
+      dom.topologySvg.querySelectorAll(".clickable-bus").forEach((el) => {
+        const busId = el.getAttribute("data-bus");
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openInspector("bus", busId);
+        });
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openInspector("bus", busId);
+          }
+        });
+      });
+
+      dom.inspectorClose.addEventListener("click", closeInspector);
+      dom.inspectorBackdrop.addEventListener("click", (e) => {
+        if (e.target === dom.inspectorBackdrop) {
+          closeInspector();
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && dom.inspectorBackdrop.classList.contains("is-open")) {
+          closeInspector();
+        }
+      });
+
+      // =========================================================================
+      // Event Listeners & Lifecycle Cleanup
+      // =========================================================================
+      dom.topicSelect.addEventListener("change", (e) => {
+        switchTopic(e.target.value);
+      });
+
+      dom.prevBtn.addEventListener("click", () => {
+        goToStep(state.stepIndex - 1);
+      });
+
+      dom.nextBtn.addEventListener("click", () => {
+        goToStep(state.stepIndex + 1);
+      });
+
+      dom.autoPlayBtn.addEventListener("click", toggleAutoPlay);
+
+      dom.speakBtn.addEventListener("click", () => {
+        if (state.isSpeaking) {
+          stopSpeech(true);
+        } else {
+          speakCurrentStep(false);
+        }
+      });
+
+      dom.stopBtn.addEventListener("click", () => {
+        stopAutoPlay();
+        stopSpeech(true);
+      });
+
+      dom.voiceSelect.addEventListener("change", (e) => {
+        state.selectedVoiceURI = e.target.value;
+        updateSpeechStatusLabel();
+        if (state.isSpeaking) {
+          speakCurrentStep(false);
+        }
+      });
+
+      dom.rateSlider.addEventListener("input", (e) => {
+        const parsed = parseFloat(e.target.value);
+        state.rate = Number.isFinite(parsed) ? parsed : 1.0;
+        dom.rateValue.textContent = `${state.rate.toFixed(2)}x`;
+        updateSpeechStatusLabel();
+      });
+
+      dom.rateSlider.addEventListener("change", () => {
+        if (state.isSpeaking) {
+          speakCurrentStep(false);
+        }
+      });
+
+      window.addEventListener("beforeunload", () => {
+        stopAutoPlay();
+        stopSpeech(true);
+      });
+
+      // Initial Render & Animation Loop Start
+      renderAll(true);
+      requestAnimationFrame(drawFlowCanvas);
+    })();
+  </script>
+</body>
+</html>

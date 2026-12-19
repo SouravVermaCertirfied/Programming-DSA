@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPI Visualizer Teacher — 27" Desktop Light Mode</title>
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #eef2f7;
+      --bg-accent-soft: #e8f1fc;
+      --border-light: #d6dde8;
+      --border-strong: #9fb0c7;
+      --text-main: #152033;
+      --text-muted: #52627a;
+      --accent-blue: #1d5fd6;
+      --accent-teal: #0d7a63;
+      --accent-amber: #b85d00;
+      --accent-purple: #6b3fd4;
+      --accent-red: #b8293d;
+      --shadow-sm: 0 2px 8px rgba(21, 32, 51, 0.06);
+      --radius-md: 10px;
+      --radius-sm: 6px;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .app-shell {
+      max-width: 1840px;
+      margin: 0 auto;
+      padding: 14px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* 1) Bit-by-Bit Stepper & Audio Controls */
+    .controls-panel {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
+      margin: 0;
+    }
+
+    .mode-readout {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-accent-soft);
+      color: var(--accent-blue);
+      border: 1px solid #c5daf8;
+    }
+
+    .transport-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, select {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-main);
+      height: 34px;
+      padding: 0 11px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    button:hover, select:hover {
+      background: var(--bg-subtle);
+    }
+
+    button.primary {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: #164eb8;
+    }
+
+    button.active-play {
+      background: var(--accent-teal);
+      border-color: var(--accent-teal);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .select-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    select {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      max-width: 250px;
+    }
+
+    /* Anti-jitter fixed-height bit strip */
+    .bit-strip {
+      height: 52px;
+      min-height: 52px;
+      max-height: 52px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+    }
+
+    .bit-pill {
+      flex: 0 0 auto;
+      height: 40px;
+      padding: 0 9px;
+      border-radius: 5px;
+      border: 1px solid var(--border-light);
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.1;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .bit-pill .pill-top {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .bit-pill .pill-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .bit-pill.cs-pill {
+      background: #f9fafc;
+      border-style: dashed;
+    }
+
+    .bit-pill.is-active {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .bit-pill.is-active .pill-top,
+    .bit-pill.is-active .pill-sub {
+      color: #ffffff;
+    }
+
+    /* 2) Saleae-Style Logic Analyzer Waveforms */
+    .waveform-panel {
+      padding: 10px 14px 12px;
+    }
+
+    .waveform-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .waveform-header strong {
+      color: var(--text-main);
+      font-size: 13.5px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+    }
+
+    canvas#logicCanvas {
+      display: block;
+      width: 100%;
+      height: 296px;
+    }
+
+    /* 3) Bus Topology (<svg>) + Inspector Side by Side */
+    .lower-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .topology-panel {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0 0 6px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title span.tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-teal);
+      background: #e6f5f1;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    svg#busSvg {
+      width: 100%;
+      height: 356px;
+      display: block;
+      background: #fafbfd;
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-sm);
+    }
+
+    /* Anti-jitter locked inspector */
+    .inspector {
+      height: 392px;
+      min-height: 392px;
+      max-height: 392px;
+      overflow: hidden;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .inspector-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-light);
+      padding-bottom: 6px;
+      flex: 0 0 auto;
+    }
+
+    .inspector-meta strong {
+      color: var(--text-main);
+      font-size: 13px;
+    }
+
+    .note-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 0 0 auto;
+    }
+
+    .note-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .note-box {
+      border: 1px solid var(--border-light);
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--text-main);
+      overflow-y: auto;
+    }
+
+    .note-box.what-box {
+      height: 76px;
+      min-height: 76px;
+      max-height: 76px;
+      background: #f8fbff;
+      border-color: #d4e3fa;
+    }
+
+    .note-box.intuition-box {
+      height: 82px;
+      min-height: 82px;
+      max-height: 82px;
+      background: #fffcf5;
+      border-color: #f2dfb8;
+    }
+
+    .note-box.narration-box {
+      height: 158px;
+      min-height: 158px;
+      max-height: 158px;
+      background: #f6fbf9;
+      border-color: #cde8df;
+      font-size: 13.5px;
+    }
+
+    .driver-line {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent-purple);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1) Bit-by-Bit Stepper & Audio Controls -->
+    <section class="card controls-panel" aria-label="Stepper and Audio Controls">
+      <div class="top-bar">
+        <div class="brand-block">
+          <h1 class="brand-title">SPI Visualizer Teacher</h1>
+          <span id="modeBadge" class="mode-readout">MODE 1 (CPOL=0, CPHA=1) · CS1=FLASH · MSB-FIRST</span>
+        </div>
+
+        <div class="transport-group">
+          <button id="prevBtn" type="button" title="Previous Step">◀ Prev</button>
+          <button id="playBtn" type="button" class="primary" title="Play / Pause Auto-Step with Speech">▶ Play</button>
+          <button id="nextBtn" type="button" title="Next Step">Next ▶</button>
+          <button id="resetBtn" type="button" title="Reset to Step 0">↺ Reset</button>
+
+          <label class="select-group" for="scenarioSelect">
+            Scenario
+            <select id="scenarioSelect">
+              <option value="mode1_a5_3c" selected>Mode 1 (CPOL=0, CPHA=1): 0xA5 → / 0x3C ← (CS1 Flash)</option>
+              <option value="mode2_a5_3c">Mode 2 (CPOL=1, CPHA=0): 0xA5 → / 0x3C ← (CS1 Flash)</option>
+              <option value="mode0_a5_3c">Mode 0 (CPOL=0, CPHA=0): 0xA5 → / 0x3C ← (CS1 Flash)</option>
+              <option value="multibyte_9f">Mode 1 Multi-Byte: CMD 0x9F + Read ID EF 40 18 (CS1 Flash)</option>
+            </select>
+          </label>
+
+          <label class="select-group" for="voiceSelect">
+            Voice
+            <select id="voiceSelect">
+              <option value="">Loading voices...</option>
+            </select>
+          </label>
+
+          <label class="select-group" for="rateSelect">
+            Speed
+            <select id="rateSelect">
+              <option value="0.85">0.85x</option>
+              <option value="1.0" selected>1.0x</option>
+              <option value="1.15">1.15x</option>
+              <option value="1.3">1.3x</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div id="bitStrip" class="bit-strip" role="tablist" aria-label="Bit-by-bit transfer steps"></div>
+    </section>
+
+    <!-- 2) Saleae-Style Logic Analyzer Waveforms -->
+    <section class="card waveform-panel" aria-label="Saleae-Style Logic Analyzer Waveforms">
+      <div class="waveform-header">
+        <div>
+          <strong>Logic Analyzer Waveform &amp; Frame Decoder</strong>
+          <span id="frameHint" style="margin-left: 10px;">Dashed vertical guide marks sample edge; Saleae bars highlight active frame</span>
+        </div>
+        <div class="legend-row">
+          <span><i class="legend-dot" style="background:#1d5fd6;"></i>SCLK</span>
+          <span><i class="legend-dot" style="background:#0d7a63;"></i>MOSI (Master → Slave)</span>
+          <span><i class="legend-dot" style="background:#b85d00;"></i>MISO (Slave → Master)</span>
+          <span><i class="legend-dot" style="background:#b8293d;"></i>CS1 (Active-LOW)</span>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="logicCanvas" width="1760" height="296"></canvas>
+      </div>
+    </section>
+
+    <!-- 3) Bus Topology (<svg>) + Inspector Side by Side -->
+    <section class="lower-grid" aria-label="Bus Topology and Step Inspector">
+      <div class="card topology-panel">
+        <div class="panel-title">
+          <span>SPI Bus Topology &amp; Live Pin State</span>
+          <span id="csStatusBadge" class="tag">CS1 = 0 (FLASH SELECTED) · CS2 = 1 (IDLE)</span>
+        </div>
+        <svg id="busSvg" viewBox="0 0 980 356" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1d5fd6" />
+            </marker>
+            <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d7a63" />
+            </marker>
+            <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b85d00" />
+            </marker>
+          </defs>
+
+          <!-- Zone Backgrounds -->
+          <rect x="14" y="14" width="215" height="288" rx="8" fill="#f1f5fb" stroke="#d5dfed" />
+          <rect x="245" y="14" width="435" height="288" rx="8" fill="#ffffff" stroke="#e1e7f0" />
+          <rect x="696" y="14" width="270" height="288" rx="8" fill="#f1f5fb" stroke="#d5dfed" />
+
+          <!-- Zone Headers -->
+          <text x="121" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#3a4c66">MASTER (MCU / SPI)</text>
+          <text x="462" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#3a4c66">SHARED &amp; DEDICATED BUS RAILS</text>
+          <text x="831" y="34" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" font-weight="700" fill="#3a4c66">SLAVE TARGETS</text>
+
+          <!-- Master Box -->
+          <rect x="34" y="54" width="175" height="226" rx="7" fill="#ffffff" stroke="#1d5fd6" stroke-width="1.8" />
+          <text x="121" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#1d5fd6">SPI MASTER</text>
+          <text x="121" y="93" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" fill="#52627a">Drives SCLK, MOSI, CS1/CS2</text>
+
+          <text x="48" y="124" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#152033">SCLK:</text>
+          <text id="svgMasterSclk" x="108" y="124" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#1d5fd6">IDLE 0</text>
+
+          <text x="48" y="154" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#152033">MOSI:</text>
+          <text id="svgMasterMosi" x="108" y="154" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#0d7a63">0 (MSB→LSB)</text>
+
+          <text x="48" y="184" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#152033">MISO:</text>
+          <text id="svgMasterMiso" x="108" y="184" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#b85d00">IN: 0</text>
+
+          <text x="48" y="216" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#152033">CS1:</text>
+          <text id="svgMasterCs1" x="108" y="216" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#b8293d">1 (IDLE)</text>
+
+          <text x="48" y="244" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="700" fill="#152033">CS2:</text>
+          <text id="svgMasterCs2" x="108" y="244" font-family="JetBrains Mono, monospace" font-size="11.5" fill="#6b7a90">1 (IDLE)</text>
+
+          <!-- Shared Rails & Dedicated CS1/CS2 -->
+          <text x="262" y="75" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#1d5fd6">SCLK (Shared Clock)</text>
+          <line id="railSclk" x1="209" y1="82" x2="714" y2="82" stroke="#1d5fd6" stroke-width="2.5" marker-end="url(#arrowBlue)" />
+          <rect id="badgeSclk" x="415" y="67" width="96" height="18" rx="4" fill="#e8f1fc" stroke="#9ec0f2" />
+          <text id="badgeSclkText" x="463" y="80" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1d5fd6">SCLK = 0</text>
+
+          <text x="262" y="121" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0d7a63">MOSI (Master Out → Slave In)</text>
+          <line id="railMosi" x1="209" y1="128" x2="714" y2="128" stroke="#0d7a63" stroke-width="2.5" marker-end="url(#arrowTeal)" />
+          <rect id="badgeMosi" x="415" y="113" width="96" height="18" rx="4" fill="#e6f5f1" stroke="#96d4c4" />
+          <text id="badgeMosiText" x="463" y="126" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0d7a63">MOSI = 0</text>
+
+          <text x="262" y="167" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#b85d00">MISO (Slave Out → Master In)</text>
+          <line id="railMiso" x1="714" y1="174" x2="209" y2="174" stroke="#b85d00" stroke-width="2.5" marker-end="url(#arrowAmber)" />
+          <rect id="badgeMiso" x="405" y="159" width="116" height="18" rx="4" fill="#fff5e6" stroke="#efc68a" />
+          <text id="badgeMisoText" x="463" y="172" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#b85d00">MISO = Hi-Z/0</text>
+
+          <text x="262" y="215" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#b8293d">CS1 (Active-LOW → Flash)</text>
+          <line id="railCs1" x1="209" y1="222" x2="714" y2="222" stroke="#b8293d" stroke-width="2.5" />
+          <rect id="badgeCs1" x="408" y="207" width="110" height="18" rx="4" fill="#fdebed" stroke="#f0b6be" />
+          <text id="badgeCs1Text" x="463" y="220" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#b8293d">CS1 = 1 (IDLE)</text>
+
+          <text x="262" y="259" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#6b7a90">CS2 (Active-LOW → Sensor)</text>
+          <line id="railCs2" x1="209" y1="266" x2="714" y2="266" stroke="#96a5ba" stroke-width="1.8" stroke-dasharray="5 3" />
+
+          <!-- Slave 1: SPI Flash (CS1) -->
+          <g id="slave1Group">
+            <rect id="slave1Card" x="714" y="54" width="234" height="106" rx="7" fill="#ffffff" stroke="#0d7a63" stroke-width="2.4" />
+            <text x="728" y="76" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#152033">CS1: W25Q SPI FLASH</text>
+            <text id="slave1State" x="728" y="96" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700" fill="#0d7a63">ACTIVE (CS1 = 0)</text>
+            <text id="slave1Shift" x="728" y="116" font-family="JetBrains Mono, monospace" font-size="11" fill="#52627a">Drives MISO when CS1=0</text>
+            <text id="slave1Byte" x="728" y="136" font-family="JetBrains Mono, monospace" font-size="11" fill="#152033">TX Byte: 0x3C (MSB→LSB)</text>
+          </g>
+
+          <!-- Slave 2: Auxiliary Sensor (CS2) -->
+          <g id="slave2Group">
+            <rect id="slave2Card" x="714" y="176" width="234" height="104" rx="7" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="728" y="198" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" fill="#475569">CS2: AUX IMU / ADC</text>
+            <text x="728" y="218" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" fill="#64748b">DESELECTED (CS2 = 1)</text>
+            <text x="728" y="238" font-family="JetBrains Mono, monospace" font-size="11" fill="#64748b">MISO released (Hi-Z)</text>
+            <text x="728" y="258" font-family="JetBrains Mono, monospace" font-size="11" fill="#64748b">Ignores SCLK &amp; MOSI</text>
+          </g>
+
+          <!-- Bottom Summary Strip inside SVG -->
+          <rect x="14" y="310" width="952" height="34" rx="6" fill="#eef3fa" stroke="#d5dfed" />
+          <text id="svgSummaryText" x="28" y="331" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600" fill="#152033">
+            Framing: Active-LOW CS1 defines transaction start/end (no start/stop bits). Full-duplex shifts 1 bit MOSI + 1 bit MISO per SCLK pulse.
+          </text>
+        </svg>
+      </div>
+
+      <!-- Anti-jitter Locked Inspector -->
+      <aside class="card inspector" aria-label="Instructor, Intuition, and Narration Notes">
+        <div class="inspector-meta">
+          <strong id="stepHeading">Step 1 / 10 — CS1=0 (Assert Slave)</strong>
+          <span id="bitAccumulator">MOSI: 0b00000000 (0x00) · MISO: 0b00000000 (0x00)</span>
+        </div>
+        <div id="driverReadout" class="driver-line">Driver: Master asserts CS1=0; Flash exits Hi-Z and prepares MSB (bit 7) on MISO.</div>
+
+        <div class="note-block">
+          <div class="note-label"><span>What Happens on the Bus</span></div>
+          <div id="whatBox" class="note-box what-box"></div>
+        </div>
+
+        <div class="note-block">
+          <div class="note-label"><span>Intuition Builder &amp; Saleae Clues</span></div>
+          <div id="intuitionBox" class="note-box intuition-box"></div>
+        </div>
+
+        <div class="note-block">
+          <div class="note-label">
+            <span>Spoken Narration Script</span>
+            <span id="speechStatus" style="font-family:var(--font-mono);color:var(--accent-teal);">READY</span>
+          </div>
+          <div id="narrationBox" class="note-box narration-box"></div>
+        </div>
+      </aside>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const SCENARIOS = {
+        mode1_a5_3c: {
+          title: "Mode 1 (CPOL=0, CPHA=1): 0xA5 → / 0x3C ← (CS1 Flash)",
+          shortMode: "MODE 1 (CPOL=0, CPHA=1) · CS1=FLASH · MSB-FIRST",
+          mode: 1,
+          cpol: 0,
+          cpha: 1,
+          csLine: "CS1",
+          slaveName: "W25Q SPI Flash",
+          txBytes: [0xa5],
+          rxBytes: [0x3c],
+          summaryNote:
+            "Mode 1 (CPOL=0 idle LOW, CPHA=1 sample on trailing/falling edge): Master shifts on rising edge, both sample on falling edge. CS1 active-LOW."
+        },
+        mode2_a5_3c: {
+          title: "Mode 2 (CPOL=1, CPHA=0): 0xA5 → / 0x3C ← (CS1 Flash)",
+          shortMode: "MODE 2 (CPOL=1, CPHA=0) · CS1=FLASH · MSB-FIRST",
+          mode: 2,
+          cpol: 1,
+          cpha: 0,
+          csLine: "CS1",
+          slaveName: "W25Q SPI Flash",
+          txBytes: [0xa5],
+          rxBytes: [0x3c],
+          summaryNote:
+            "Mode 2 (CPOL=1 idle HIGH, CPHA=0 sample on leading/falling edge): Both sample on falling edge; shift occurs on rising edge or CS assert."
+        },
+        mode0_a5_3c: {
+          title: "Mode 0 (CPOL=0, CPHA=0): 0xA5 → / 0x3C ← (CS1 Flash)",
+          shortMode: "MODE 0 (CPOL=0, CPHA=0) · CS1=FLASH · MSB-FIRST",
+          mode: 0,
+          cpol: 0,
+          cpha: 0,
+          csLine: "CS1",
+          slaveName: "W25Q SPI Flash",
+          txBytes: [0xa5],
+          rxBytes: [0x3c],
+          summaryNote:
+            "Mode 0 (CPOL=0 idle LOW, CPHA=0 sample on leading/rising edge): Both sample on rising edge; shift occurs on falling edge."
+        },
+        multibyte_9f: {
+          title: "Mode 1 Multi-Byte: CMD 0x9F + Read ID EF 40 18 (CS1 Flash)",
+          shortMode: "MODE 1 (CPOL=0, CPHA=1) · MULTI-BYTE 0x9F → EF 40 18",
+          mode: 1,
+          cpol: 0,
+          cpha: 1,
+          csLine: "CS1",
+          slaveName: "W25Q128 SPI Flash",
+          txBytes: [0x9f, 0x00, 0x00, 0x00],
+          rxBytes: [0xff, 0xef, 0x40, 0x18],
+          summaryNote:
+            "Multi-byte Mode 1 transfer under one continuous CS1=0 frame: Master clocks 0x9F (Read JEDEC ID), then clocks dummy 0x00 bytes to shift out EF 40 18."
+        }
+      };
+
+      function getBitMsbFirst(byteVal, bitIndexFromMsb) {
+        return (byteVal >> (7 - bitIndexFromMsb)) & 1;
+      }
+
+      function hex2(val) {
+        return "0x" + (val & 0xff).toString(16).toUpperCase().padStart(2, "0");
+      }
+
+      function getSampleEdgeInfo(cpol, cpha) {
+        const leadingIsRising = cpol === 0;
+        const trailingIsRising = cpol === 1;
+        const sampleLeading = cpha === 0;
+        const sampleIsRising = sampleLeading ? leadingIsRising : trailingIsRising;
+        return {
+          sampleEdgeName: sampleIsRising ? "rising edge" : "falling edge",
+          shiftEdgeName: sampleIsRising ? "falling edge" : "rising edge",
+          sampleLeading,
+          sampleIsRising
+        };
+      }
+
+      function buildSpiSteps(scenarioKey) {
+        const sc = SCENARIOS[scenarioKey] || SCENARIOS.mode1_a5_3c;
+        const cpol = sc.cpol;
+        const idleClk = cpol;
+        const activeClk = cpol === 0 ? 1 : 0;
+        const edgeInfo = getSampleEdgeInfo(cpol, sc.cpha);
+
+        const txHexList = sc.txBytes.map(hex2).join(" ");
+        const rxHexList = sc.rxBytes.map(hex2).join(" ");
+        const totalBits = sc.txBytes.length * 8;
+
+        const steps = [];
+        const spans = [];
+
+        // Step 0: CS assert — Summary + Frame Opening
+        const summaryStart =
+          `Summary before we begin: we are going to send ${txHexList} from the master on MOSI while simultaneously receiving ${rxHexList} from ${sc.slaveName} on MISO, ` +
+          `using SPI Mode ${sc.mode} (CPOL=${sc.cpol}, CPHA=${sc.cpha}), active-LOW ${sc.csLine}, and MSB-first bit ordering across ${sc.txBytes.length} byte(s) (${totalBits} clock pulses).`;
+
+        steps.push({
+          name: `${sc.csLine}=0`,
+          csLevel: 0,
+          isClockedBit: false,
+          idleClk,
+          activeClk,
+          mosiBit: sc.txBytes[0] >> 7,
+          misoBit: sc.rxBytes[0] >> 7,
+          isCs: true,
+          driver: `Master pulls ${sc.csLine} LOW (0); ${sc.slaveName} enables MISO output driver; CS2 stays HIGH (1).`,
+          what: `${sc.csLine} transitions 1 → 0 to open the SPI frame. Unlike I2C or UART, SPI has no start bit or ACK/NACK bit—chip select itself frames the transaction.`,
+          intuition: `Watch ${sc.csLine} drop LOW before the first SCLK pulse. Because ${sc.csLine} is active-LOW, 0 selects ${sc.slaveName} and 1 keeps it deselected with MISO in high impedance (Hi-Z).`,
+          narration:
+            `${summaryStart} And now the steps start: first we need to select the target slave and open the frame. ` +
+            `Unlike I2C, SPI does not use a start condition or a slave address byte on the wire—instead, it uses a dedicated active-LOW chip select line, ${sc.csLine}. ` +
+            `Pulling ${sc.csLine} from 1 to 0 selects ${sc.slaveName} and enables its MISO driver, while SCLK stays parked at its idle ${idleClk} level.`
+        });
+
+        for (let b = 0; b < sc.txBytes.length; b++) {
+          const txByte = sc.txBytes[b];
+          const rxByte = sc.rxBytes[b];
+          const byteStartIndex = steps.length;
+
+          const byteRoleIntro =
+            b === 0
+              ? scenarioKey === "multibyte_9f"
+                ? `Now we clock byte 1, which is the command byte ${hex2(txByte)} (Read JEDEC ID).`
+                : `Now we clock byte 1, sending ${hex2(txByte)} on MOSI while ${sc.slaveName} shifts out ${hex2(rxByte)} on MISO.`
+              : `Since ${sc.csLine} is still held LOW, we stay inside the same frame and start byte ${b + 1}: ` +
+                (scenarioKey === "multibyte_9f"
+                  ? `the master sends dummy ${hex2(txByte)} on MOSI just to generate SCLK pulses while ${sc.slaveName} shifts out ID byte ${hex2(rxByte)} on MISO.`
+                  : `sending ${hex2(txByte)} on MOSI and receiving ${hex2(rxByte)} on MISO.`);
+
+          for (let i = 0; i < 8; i++) {
+            const bitNum = 7 - i;
+            const weight = 1 << bitNum;
+            const mosiBit = getBitMsbFirst(txByte, i);
+            const misoBit = getBitMsbFirst(rxByte, i);
+
+            let bitLead = "";
+            if (i === 0) {
+              bitLead =
+                `${byteRoleIntro} We send all 8 bits in MSB-first (big-endian) order, starting at bit 7 (place value ${weight}), ` +
+                `because the most significant bit is transmitted first.`;
+            } else if (i === 1) {
+              bitLead =
+                `After bit 7 comes bit 6 (place value ${weight}). Unlike an I2C 7-bit address followed by a special read/write bit, ` +
+                `SPI sends a full 8-bit byte and shifts both directions at once.`;
+            } else if (i === 2) {
+              bitLead =
+                `Next is bit 5 (place value ${weight}), still moving from MSB toward LSB on this SCLK pulse.`;
+            } else if (i === 3) {
+              bitLead =
+                `Now we are at bit 4 (place value ${weight}), halfway through the upper nibble of byte ${b + 1}.`;
+            } else if (i === 4) {
+              bitLead =
+                `Moving into bit 3 (place value ${weight}), the top of the lower nibble—again, MSB-first, not LSB-first.`;
+            } else if (i === 5) {
+              bitLead =
+                `Here is bit 2 (place value ${weight}) of byte ${b + 1}, keeping MOSI and MISO locked to the same clock.`;
+            } else if (i === 6) {
+              bitLead =
+                `Almost done with byte ${b + 1}: this is bit 1 (place value ${weight}), right before the final bit.`;
+            } else {
+              bitLead =
+                `Finally, we reach bit 0, the least significant bit (LSB, place value 1), completing all 8 bits of byte ${b + 1}. ` +
+                `Notice SPI does not use a 9th-bit ACK or NACK handshake like I2C—both sides simply count 8 bits per byte while ${sc.csLine} stays LOW.`;
+            }
+
+            const bitDetail =
+              `On this pulse, SCLK goes ${idleClk} to ${activeClk} and back to ${idleClk}: ` +
+              `MOSI carries ${mosiBit} and MISO simultaneously carries ${misoBit}. ` +
+              `In Mode ${sc.mode} (CPOL=${sc.cpol}, CPHA=${sc.cpha}), both sides sample on the ${edgeInfo.sampleEdgeName} and shift on the ${edgeInfo.shiftEdgeName}.`;
+
+            steps.push({
+              name: `B${bitNum}(${mosiBit}/${misoBit})`,
+              csLevel: 0,
+              isClockedBit: true,
+              idleClk,
+              activeClk,
+              mosiBit,
+              misoBit,
+              isCs: false,
+              driver: `Master drives SCLK ${idleClk}→${activeClk}→${idleClk} & MOSI=${mosiBit}; ${sc.slaveName} drives MISO=${misoBit}.`,
+              what: `Byte ${b + 1}, bit ${bitNum} (MSB-first, weight ${weight}): SCLK pulses ${idleClk}→${activeClk}→${idleClk}. MOSI=${mosiBit} (${hex2(txByte)}) and MISO=${misoBit} (${hex2(rxByte)}) shift simultaneously.`,
+              intuition: `Mode ${sc.mode} (CPOL=${sc.cpol}, CPHA=${sc.cpha}): sample on the ${edgeInfo.sampleEdgeName}, shift on the ${edgeInfo.shiftEdgeName}. Check MOSI=${mosiBit} and MISO=${misoBit} aligned with the dashed sample line.`,
+              narration: `${bitLead} ${bitDetail}`
+            });
+          }
+
+          const byteEndIndex = steps.length - 1;
+          const byteLabel =
+            scenarioKey === "multibyte_9f"
+              ? b === 0
+                ? `CMD ${hex2(txByte)} → / ${hex2(rxByte)} ←`
+                : `ID Byte ${b}: TX ${hex2(txByte)} / RX ${hex2(rxByte)}`
+              : `TX ${hex2(txByte)} → / RX ${hex2(rxByte)} ←`;
+
+          spans.push({
+            label: byteLabel,
+            start: byteStartIndex,
+            end: byteEndIndex,
+            color: b === 0 ? "#1d5fd6" : "#0d7a63"
+          });
+        }
+
+        // Final step: CS deassert — Frame End + Concise Summary
+        const endSummary =
+          `And at last, we end the transfer by deasserting ${sc.csLine} from 0 back to 1. ` +
+          `Raising ${sc.csLine} HIGH acts like closing the frame—${sc.slaveName} latches the transaction and releases MISO back to high impedance (Hi-Z) so other slaves on the bus are not disturbed. ` +
+          `To summarize this SPI frame: under Mode ${sc.mode} (CPOL=${sc.cpol}, CPHA=${sc.cpha}) and MSB-first ordering on ${sc.csLine}, ` +
+          `we clocked ${totalBits} bits across ${sc.txBytes.length} byte(s), sending ${txHexList} on MOSI while receiving ${rxHexList} on MISO.`;
+
+        steps.push({
+          name: `${sc.csLine}=1`,
+          csLevel: 1,
+          isClockedBit: false,
+          idleClk,
+          activeClk,
+          mosiBit: 0,
+          misoBit: 0,
+          isCs: true,
+          driver: `Master drives ${sc.csLine} HIGH (1); ${sc.slaveName} tri-states MISO (Hi-Z) and latches frame.`,
+          what: `${sc.csLine} returns to 1 (deasserted), ending the SPI frame. ${sc.slaveName} tri-states MISO (Hi-Z) and SCLK remains at idle ${idleClk}.`,
+          intuition: `Verify ${sc.csLine} rises after the last bit's sample edge so no bit is clipped. Once ${sc.csLine}=1, MISO returns to Hi-Z and the shared bus is free for another device.`,
+          narration: endSummary
+        });
+
+        return { steps, spans, scenario: sc };
+      }
+
+      // DOM References
+      const modeBadge = document.getElementById("modeBadge");
+      const prevBtn = document.getElementById("prevBtn");
+      const playBtn = document.getElementById("playBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const scenarioSelect = document.getElementById("scenarioSelect");
+      const voiceSelect = document.getElementById("voiceSelect");
+      const rateSelect = document.getElementById("rateSelect");
+      const bitStrip = document.getElementById("bitStrip");
+      const canvas = document.getElementById("logicCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const csStatusBadge = document.getElementById("csStatusBadge");
+      const svgMasterSclk = document.getElementById("svgMasterSclk");
+      const svgMasterMosi = document.getElementById("svgMasterMosi");
+      const svgMasterMiso = document.getElementById("svgMasterMiso");
+      const svgMasterCs1 = document.getElementById("svgMasterCs1");
+      const badgeSclkText = document.getElementById("badgeSclkText");
+      const badgeMosiText = document.getElementById("badgeMosiText");
+      const badgeMisoText = document.getElementById("badgeMisoText");
+      const badgeCs1 = document.getElementById("badgeCs1");
+      const badgeCs1Text = document.getElementById("badgeCs1Text");
+      const slave1Card = document.getElementById("slave1Card");
+      const slave1State = document.getElementById("slave1State");
+      const slave1Shift = document.getElementById("slave1Shift");
+      const slave1Byte = document.getElementById("slave1Byte");
+      const svgSummaryText = document.getElementById("svgSummaryText");
+
+      const stepHeading = document.getElementById("stepHeading");
+      const bitAccumulator = document.getElementById("bitAccumulator");
+      const driverReadout = document.getElementById("driverReadout");
+      const whatBox = document.getElementById("whatBox");
+      const intuitionBox = document.getElementById("intuitionBox");
+      const narrationBox = document.getElementById("narrationBox");
+      const speechStatus = document.getElementById("speechStatus");
+
+      // State
+      let currentData = buildSpiSteps("mode1_a5_3c");
+      let activeStep = 0;
+      let isPlaying = false;
+      let playTimer = null;
+      let speechGuardInterval = null;
+      let speechWatchdogTimer = null;
+      let voices = [];
+      let selectedVoiceURI = "";
+
+      function populateVoices() {
+        if (!("speechSynthesis" in window)) {
+          voiceSelect.innerHTML = `<option value="">SpeechSynthesis Unavailable</option>`;
+          return;
+        }
+        voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return;
+
+        const ukFemale = voices.find((v) => /Google UK English Female/i.test(v.name));
+        const gbFemale =
+          ukFemale ||
+          voices.find((v) => /en-GB/i.test(v.lang) && /female/i.test(v.name)) ||
+          voices.find((v) => /en-GB/i.test(v.lang)) ||
+          voices.find((v) => /en/i.test(v.lang)) ||
+          voices[0];
+
+        if (!selectedVoiceURI && gbFemale) {
+          selectedVoiceURI = gbFemale.voiceURI;
+        }
+
+        voiceSelect.innerHTML = "";
+        voices.forEach((v) => {
+          const opt = document.createElement("option");
+          opt.value = v.voiceURI;
+          opt.textContent = `${v.name} (${v.lang})`;
+          if (v.voiceURI === selectedVoiceURI) opt.selected = true;
+          voiceSelect.appendChild(opt);
+        });
+      }
+
+      if ("speechSynthesis" in window) {
+        populateVoices();
+        window.speechSynthesis.onvoiceschanged = populateVoices;
+      }
+
+      function clearSpeechTimers() {
+        if (speechGuardInterval) {
+          clearInterval(speechGuardInterval);
+          speechGuardInterval = null;
+        }
+        if (speechWatchdogTimer) {
+          clearTimeout(speechWatchdogTimer);
+          speechWatchdogTimer = null;
+        }
+      }
+
+      function stopSpeech(updateLabel = true) {
+        clearSpeechTimers();
+        if ("speechSynthesis" in window) {
+          try {
+            window.speechSynthesis.cancel();
+          } catch (_) {}
+        }
+        if (updateLabel) {
+          speechStatus.textContent = "IDLE";
+        }
+      }
+
+      function speakNarration(text, onDone) {
+        stopSpeech(false);
+        if (!("speechSynthesis" in window) || !text) {
+          speechStatus.textContent = "NO TTS";
+          speechWatchdogTimer = setTimeout(() => {
+            if (onDone) onDone();
+          }, 1400);
+          return;
+        }
+
+        speechStatus.textContent = "PREPARING...";
+        const rate = parseFloat(rateSelect.value) || 1.0;
+
+        setTimeout(() => {
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.rate = rate;
+          utter.pitch = 1.0;
+
+          const chosen =
+            voices.find((v) => v.voiceURI === (voiceSelect.value || selectedVoiceURI)) ||
+            voices.find((v) => /Google UK English Female/i.test(v.name));
+          if (chosen) {
+            utter.voice = chosen;
+            utter.lang = chosen.lang;
+          } else {
+            utter.lang = "en-GB";
+          }
+
+          let finished = false;
+          const finishOnce = () => {
+            if (finished) return;
+            finished = true;
+            clearSpeechTimers();
+            speechStatus.textContent = "DONE";
+            if (onDone) onDone();
+          };
+
+          utter.onstart = () => {
+            speechStatus.textContent = "SPEAKING";
+          };
+          utter.onend = finishOnce;
+          utter.onerror = finishOnce;
+
+          speechGuardInterval = setInterval(() => {
+            if (window.speechSynthesis.paused || window.speechSynthesis.speaking) {
+              try {
+                window.speechSynthesis.resume();
+              } catch (_) {}
+            }
+          }, 250);
+
+          const estimatedMs = Math.max(3000, Math.min(22000, (text.length / 13) * 1000 / rate + 2000));
+          speechWatchdogTimer = setTimeout(finishOnce, estimatedMs);
+
+          try {
+            window.speechSynthesis.speak(utter);
+            window.speechSynthesis.resume();
+          } catch (_) {
+            finishOnce();
+          }
+        }, 70);
+      }
+
+      function buildBitStrip() {
+        bitStrip.innerHTML = "";
+        currentData.steps.forEach((step, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "bit-pill" + (step.isCs ? " cs-pill" : "") + (idx === activeStep ? " is-active" : "");
+          btn.setAttribute("role", "tab");
+          btn.setAttribute("aria-selected", idx === activeStep ? "true" : "false");
+
+          const subText = step.isCs
+            ? `CS=${step.csLevel}`
+            : step.isClockedBit
+            ? `CLK ${step.idleClk}→${step.activeClk}`
+            : "";
+
+          btn.innerHTML = `<span class="pill-top">${step.name}</span><span class="pill-sub">${subText}</span>`;
+          btn.addEventListener("click", () => {
+            setPlaying(false);
+            goToStep(idx, true);
+          });
+          bitStrip.appendChild(btn);
+        });
+
+        const activeEl = bitStrip.children[activeStep];
+        if (activeEl) {
+          activeEl.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+        }
+      }
+
+      function computeAccumulators(stepIndex) {
+        const sc = currentData.scenario;
+        const clockedSteps = currentData.steps.filter((s) => s.isClockedBit);
+        let mosiBitsSoFar = [];
+        let misoBitsSoFar = [];
+
+        let seenClocked = 0;
+        for (let i = 0; i <= stepIndex; i++) {
+          if (currentData.steps[i].isClockedBit) {
+            mosiBitsSoFar.push(currentData.steps[i].mosiBit);
+            misoBitsSoFar.push(currentData.steps[i].misoBit);
+            seenClocked++;
+          }
+        }
+
+        const currentByteIdx = Math.min(
+          sc.txBytes.length - 1,
+          Math.max(0, Math.floor(Math.max(0, seenClocked - 1) / 8))
+        );
+        const startBit = currentByteIdx * 8;
+        const sliceMosi = mosiBitsSoFar.slice(startBit, startBit + 8);
+        const sliceMiso = misoBitsSoFar.slice(startBit, startBit + 8);
+
+        const padRight8 = (arr) => {
+          const out = [...arr];
+          while (out.length < 8) out.push(0);
+          return out;
+        };
+
+        const mosi8 = padRight8(sliceMosi);
+        const miso8 = padRight8(sliceMiso);
+        const mosiVal = parseInt(mosi8.join(""), 2);
+        const misoVal = parseInt(miso8.join(""), 2);
+
+        return {
+          mosiBin: mosi8.join(""),
+          misoBin: miso8.join(""),
+          mosiHex: hex2(mosiVal),
+          misoHex: hex2(misoVal),
+          byteIndex: currentByteIdx,
+          totalClocked: clockedSteps.length
+        };
+      }
+
+      function updateInspectorAndSvg() {
+        const step = currentData.steps[activeStep];
+        const sc = currentData.scenario;
+        const acc = computeAccumulators(activeStep);
+
+        modeBadge.textContent = sc.shortMode;
+        stepHeading.textContent = `Step ${activeStep + 1} / ${currentData.steps.length} — ${step.name}`;
+        bitAccumulator.textContent = `Byte ${acc.byteIndex + 1}: MOSI 0b${acc.mosiBin} (${acc.mosiHex}) · MISO 0b${acc.misoBin} (${acc.misoHex})`;
+        driverReadout.textContent = `Driver: ${step.driver}`;
+        whatBox.textContent = step.what;
+        intuitionBox.textContent = step.intuition;
+        narrationBox.textContent = step.narration;
+
+        const isSelected = step.csLevel === 0;
+        csStatusBadge.textContent = isSelected
+          ? `CS1 = 0 (FLASH SELECTED) · CS2 = 1 (IDLE)`
+          : `CS1 = 1 (FLASH DESELECTED) · CS2 = 1 (IDLE)`;
+        csStatusBadge.style.background = isSelected ? "#e6f5f1" : "#fdebed";
+        csStatusBadge.style.color = isSelected ? "#0d7a63" : "#b8293d";
+
+        svgMasterSclk.textContent = step.isClockedBit
+          ? `PULSE ${step.idleClk}→${step.activeClk}→${step.idleClk}`
+          : `IDLE ${step.idleClk}`;
+        svgMasterMosi.textContent = `${step.mosiBit} (MSB→LSB)`;
+        svgMasterMiso.textContent = isSelected ? `IN: ${step.misoBit}` : `IN: Hi-Z`;
+        svgMasterCs1.textContent = isSelected ? `0 (ACTIVE)` : `1 (IDLE)`;
+        svgMasterCs1.setAttribute("fill", isSelected ? "#0d7a63" : "#b8293d");
+
+        badgeSclkText.textContent = step.isClockedBit
+          ? `SCLK ${step.idleClk}→${step.activeClk}→${step.idleClk}`
+          : `SCLK IDLE ${step.idleClk}`;
+        badgeMosiText.textContent = `MOSI = ${step.mosiBit}`;
+        badgeMisoText.textContent = isSelected ? `MISO = ${step.misoBit}` : `MISO = Hi-Z`;
+        badgeCs1Text.textContent = isSelected ? `CS1 = 0 (SEL)` : `CS1 = 1 (IDLE)`;
+        badgeCs1.setAttribute("fill", isSelected ? "#e6f5f1" : "#fdebed");
+        badgeCs1.setAttribute("stroke", isSelected ? "#8ad0be" : "#f0b6be");
+        badgeCs1Text.setAttribute("fill", isSelected ? "#0d7a63" : "#b8293d");
+
+        slave1Card.setAttribute("stroke", isSelected ? "#0d7a63" : "#cbd5e1");
+        slave1Card.setAttribute("stroke-width", isSelected ? "2.5" : "1.5");
+        slave1Card.setAttribute("fill", isSelected ? "#ffffff" : "#f8fafc");
+        slave1State.textContent = isSelected ? "SELECTED (CS1 = 0)" : "DESELECTED (CS1 = 1)";
+        slave1State.setAttribute("fill", isSelected ? "#0d7a63" : "#64748b");
+        slave1Shift.textContent = isSelected
+          ? `Mode ${sc.mode}: MISO drives ${step.misoBit}`
+          : "MISO tri-stated (Hi-Z)";
+        slave1Byte.textContent = `RX Byte ${acc.byteIndex + 1}: ${hex2(sc.rxBytes[acc.byteIndex])}`;
+
+        svgSummaryText.textContent = sc.summaryNote;
+      }
+
+      // Saleae-style Logic Analyzer Canvas Renderer
+      function drawSaleaeFrameBars(colWidth, leftMargin, topY, height) {
+        currentData.spans.forEach((span) => {
+          const x0 = leftMargin + span.start * colWidth + 3;
+          const x1 = leftMargin + (span.end + 1) * colWidth - 3;
+          const w = Math.max(24, x1 - x0);
+          const isHighlighted = activeStep >= span.start && activeStep <= span.end;
+          const cham = 7;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(x0 + cham, topY);
+          ctx.lineTo(x0 + w - cham, topY);
+          ctx.lineTo(x0 + w, topY + height / 2);
+          ctx.lineTo(x0 + w - cham, topY + height);
+          ctx.lineTo(x0 + cham, topY + height);
+          ctx.lineTo(x0, topY + height / 2);
+          ctx.closePath();
+
+          ctx.fillStyle = isHighlighted ? span.color : "#eef2f7";
+          ctx.fill();
+          ctx.lineWidth = isHighlighted ? 2 : 1.2;
+          ctx.strokeStyle = isHighlighted ? span.color : "#b5c2d4";
+          ctx.stroke();
+
+          ctx.fillStyle = isHighlighted ? "#ffffff" : "#334155";
+          ctx.font = "700 11px 'JetBrains Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(span.label, x0 + w / 2, topY + height / 2 + 0.5);
+          ctx.restore();
+        });
+      }
+
+      function renderWaveform() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const cssWidth = Math.max(960, Math.floor(rect.width || 1760));
+        const cssHeight = 296;
+
+        canvas.width = cssWidth * dpr;
+        canvas.height = cssHeight * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx.clearRect(0, 0, cssWidth, cssHeight);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+        const steps = currentData.steps;
+        const sc = currentData.scenario;
+        const edgeInfo = getSampleEdgeInfo(sc.cpol, sc.cpha);
+        const leftLabelW = 92;
+        const rightPad = 14;
+        const plotW = cssWidth - leftLabelW - rightPad;
+        const colW = plotW / steps.length;
+
+        const frameBarTop = 8;
+        const frameBarH = 24;
+        const headerTop = 36;
+        const headerH = 22;
+
+        const laneSclk = { top: 64, bot: 112, label: "SCLK", color: "#1d5fd6" };
+        const laneMosi = { top: 122, bot: 170, label: "MOSI", color: "#0d7a63" };
+        const laneMiso = { top: 180, bot: 228, label: "MISO", color: "#b85d00" };
+        const laneCs = { top: 238, bot: 282, label: sc.csLine, color: "#b8293d" };
+
+        drawSaleaeFrameBars(colW, leftLabelW, frameBarTop, frameBarH);
+
+        steps.forEach((step, idx) => {
+          const x0 = leftLabelW + idx * colW;
+          if (idx === activeStep) {
+            ctx.fillStyle = "rgba(29, 95, 214, 0.08)";
+            ctx.fillRect(x0, headerTop, colW, cssHeight - headerTop - 6);
+          }
+          ctx.strokeStyle = "#e5ebf2";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x0, headerTop);
+          ctx.lineTo(x0, cssHeight - 6);
+          ctx.stroke();
+
+          ctx.fillStyle = idx === activeStep ? "#1d5fd6" : "#475569";
+          ctx.font = idx === activeStep ? "700 11px 'JetBrains Mono', monospace" : "600 10.5px 'JetBrains Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(step.name, x0 + colW / 2, headerTop + headerH / 2);
+        });
+
+        [laneSclk, laneMosi, laneMiso, laneCs].forEach((lane) => {
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillRect(4, lane.top, leftLabelW - 10, lane.bot - lane.top);
+          ctx.fillStyle = lane.color;
+          ctx.font = "700 12px 'JetBrains Mono', monospace";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(lane.label, 12, (lane.top + lane.bot) / 2);
+        });
+
+        const yForLevel = (lane, level) => (level ? lane.top + 10 : lane.bot - 10);
+
+        // 1. SCLK square pulses + sample-edge dashed guide line
+        steps.forEach((step, idx) => {
+          const colStart = leftLabelW + idx * colW;
+          const colEnd = colStart + colW;
+          const yIdle = yForLevel(laneSclk, step.idleClk);
+          const yActive = yForLevel(laneSclk, step.activeClk);
+
+          ctx.save();
+          ctx.strokeStyle = laneSclk.color;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+
+          if (step.isClockedBit) {
+            const pStart = colStart + colW * 0.24;
+            const pEnd = colStart + colW * 0.76;
+            ctx.moveTo(colStart, yIdle);
+            ctx.lineTo(pStart, yIdle);
+            ctx.lineTo(pStart, yActive);
+            ctx.lineTo(pEnd, yActive);
+            ctx.lineTo(pEnd, yIdle);
+            ctx.lineTo(colEnd, yIdle);
+            ctx.stroke();
+
+            const sampleX = edgeInfo.sampleLeading ? pStart : pEnd;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = idx === activeStep ? "#d97706" : "#94a3b8";
+            ctx.lineWidth = idx === activeStep ? 1.8 : 1.1;
+            ctx.beginPath();
+            ctx.moveTo(sampleX, laneSclk.top + 2);
+            ctx.lineTo(sampleX, laneMiso.bot - 2);
+            ctx.stroke();
+          } else {
+            ctx.moveTo(colStart, yIdle);
+            ctx.lineTo(colEnd, yIdle);
+            ctx.stroke();
+          }
+          ctx.restore();
+        });
+
+        // 2. MOSI trace + bit labels
+        ctx.save();
+        ctx.strokeStyle = laneMosi.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        steps.forEach((step, idx) => {
+          const colStart = leftLabelW + idx * colW;
+          const colEnd = colStart + colW;
+          const y = yForLevel(laneMosi, step.mosiBit);
+          if (idx === 0) {
+            ctx.moveTo(colStart, y);
+          } else {
+            const prevY = yForLevel(laneMosi, steps[idx - 1].mosiBit);
+            ctx.lineTo(colStart, prevY);
+            ctx.lineTo(colStart, y);
+          }
+          ctx.lineTo(colEnd, y);
+        });
+        ctx.stroke();
+
+        steps.forEach((step, idx) => {
+          if (!step.isClockedBit) return;
+          const colStart = leftLabelW + idx * colW;
+          const y = yForLevel(laneMosi, step.mosiBit);
+          const labelY = step.mosiBit ? y + 11 : y - 9;
+          ctx.fillStyle = laneMosi.color;
+          ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(step.mosiBit), colStart + colW / 2, labelY);
+        });
+        ctx.restore();
+
+        // 3. MISO trace + Hi-Z + bit labels
+        ctx.save();
+        steps.forEach((step, idx) => {
+          const colStart = leftLabelW + idx * colW;
+          const colEnd = colStart + colW;
+
+          if (step.csLevel === 1) {
+            const yMid = (laneMiso.top + laneMiso.bot) / 2;
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(colStart + 3, yMid);
+            ctx.lineTo(colEnd - 3, yMid);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = "#64748b";
+            ctx.font = "600 10px 'JetBrains Mono', monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("Hi-Z", colStart + colW / 2, yMid - 10);
+          } else {
+            const y = yForLevel(laneMiso, step.misoBit);
+            ctx.strokeStyle = laneMiso.color;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            if (idx > 0 && steps[idx - 1].csLevel === 0) {
+              ctx.moveTo(colStart, yForLevel(laneMiso, steps[idx - 1].misoBit));
+              ctx.lineTo(colStart, y);
+            } else {
+              ctx.moveTo(colStart, y);
+            }
+            ctx.lineTo(colEnd, y);
+            ctx.stroke();
+
+            if (step.isClockedBit) {
+              const labelY = step.misoBit ? y + 11 : y - 9;
+              ctx.fillStyle = laneMiso.color;
+              ctx.font = "700 10.5px 'JetBrains Mono', monospace";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText(String(step.misoBit), colStart + colW / 2, labelY);
+            }
+          }
+        });
+        ctx.restore();
+
+        // 4. Active-LOW CS trace
+        ctx.save();
+        ctx.strokeStyle = laneCs.color;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        steps.forEach((step, idx) => {
+          const colStart = leftLabelW + idx * colW;
+          const colEnd = colStart + colW;
+          const y = yForLevel(laneCs, step.csLevel);
+          if (idx === 0) {
+            ctx.moveTo(colStart, y);
+          } else {
+            ctx.lineTo(colStart, yForLevel(laneCs, steps[idx - 1].csLevel));
+            ctx.lineTo(colStart, y);
+          }
+          ctx.lineTo(colEnd, y);
+        });
+        ctx.stroke();
+
+        steps.forEach((step, idx) => {
+          const colStart = leftLabelW + idx * colW;
+          const y = yForLevel(laneCs, step.csLevel);
+          const labelY = step.csLevel ? y + 10 : y - 8;
+          ctx.fillStyle = laneCs.color;
+          ctx.font = "700 10px 'JetBrains Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(`CS=${step.csLevel}`, colStart + colW / 2, labelY);
+        });
+        ctx.restore();
+      }
+
+      function goToStep(index, shouldSpeak) {
+        const len = currentData.steps.length;
+        activeStep = Math.max(0, Math.min(len - 1, index));
+        buildBitStrip();
+        updateInspectorAndSvg();
+        requestAnimationFrame(() => renderWaveform());
+
+        if (shouldSpeak) {
+          const stepObj = currentData.steps[activeStep];
+          speakNarration(stepObj.narration, () => {
+            if (isPlaying) {
+              if (activeStep < currentData.steps.length - 1) {
+                playTimer = setTimeout(() => goToStep(activeStep + 1, true), 260);
+              } else {
+                setPlaying(false);
+              }
+            }
+          });
+        }
+      }
+
+      function setPlaying(playing) {
+        isPlaying = playing;
+        if (playTimer) {
+          clearTimeout(playTimer);
+          playTimer = null;
+        }
+        if (isPlaying) {
+          playBtn.textContent = "❚❚ Pause";
+          playBtn.classList.remove("primary");
+          playBtn.classList.add("active-play");
+          goToStep(activeStep, true);
+        } else {
+          playBtn.textContent = "▶ Play";
+          playBtn.classList.remove("active-play");
+          playBtn.classList.add("primary");
+          stopSpeech(true);
+        }
+      }
+
+      prevBtn.addEventListener("click", () => {
+        setPlaying(false);
+        goToStep(activeStep - 1, true);
+      });
+
+      nextBtn.addEventListener("click", () => {
+        setPlaying(false);
+        goToStep(activeStep + 1, true);
+      });
+
+      resetBtn.addEventListener("click", () => {
+        setPlaying(false);
+        goToStep(0, false);
+      });
+
+      playBtn.addEventListener("click", () => {
+        setPlaying(!isPlaying);
+      });
+
+      scenarioSelect.addEventListener("change", () => {
+        setPlaying(false);
+        currentData = buildSpiSteps(scenarioSelect.value);
+        activeStep = 0;
+        goToStep(0, false);
+      });
+
+      voiceSelect.addEventListener("change", () => {
+        selectedVoiceURI = voiceSelect.value;
+        if (isPlaying) {
+          goToStep(activeStep, true);
+        }
+      });
+
+      rateSelect.addEventListener("change", () => {
+        if (isPlaying) {
+          goToStep(activeStep, true);
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        requestAnimationFrame(() => renderWaveform());
+      });
+
+      goToStep(0, false);
+    })();
+  </script>
+</body>
+</html>
