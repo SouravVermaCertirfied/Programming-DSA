@@ -1,0 +1,213 @@
+[
+  {
+    "id": "spsc-ring-buffer",
+    "title": "Fixed-Capacity SPSC Ring Buffer",
+    "difficulty": "Medium",
+    "tags": ["Lock-Free", "Concurrency", "Cache Locality", "Zero-Alloc"],
+    "summary": "Implement a fixed-capacity Single-Producer Single-Consumer (SPSC) ring buffer with zero heap allocation after initialization.",
+    "description": "Design and implement a fixed-capacity Single-Producer Single-Consumer ring buffer suitable for low-latency DMA or driver ring queues on Qualcomm/AMD hardware.\n\nSupport pushing and popping elements without dynamic memory allocation during steady-state operation. Use power-of-two capacity or modular index arithmetic carefully so head and tail indices never overflow or alias full vs. empty states ambiguously.",
+    "constraints": [
+      "Zero dynamic memory allocation (malloc/new) inside push or pop.",
+      "Single producer thread calls push; single consumer thread calls pop.",
+      "Handle full and empty conditions safely without undefined behavior.",
+      "Capacity >= 1."
+    ],
+    "examples": [
+      {
+        "input": "Capacity = 4; push(10), push(20), push(30); pop() -> 10; pop() -> 20",
+        "output": "push returns true for 10, 20, 30; pop returns 10 then 20; 2 items remain queued."
+      },
+      {
+        "input": "Buffer full with 3 items (when using 1 sentinel slot or explicit count/mask); push(40)",
+        "output": "push returns false and leaves existing elements intact."
+      }
+    ],
+    "starterCode": {
+      "c": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n#define RING_CAP 64u\n\ntypedef struct {\n    uint32_t data[RING_CAP];\n    size_t head;\n    size_t tail;\n} spsc_ring_t;\n\nstatic inline void spsc_init(spsc_ring_t *r) {\n    /* TODO: initialize ring state */\n    (void)r;\n}\n\nstatic inline bool spsc_push(spsc_ring_t *r, uint32_t val) {\n    /* TODO: push element if space available */\n    (void)r;\n    (void)val;\n    return false;\n}\n\nstatic inline bool spsc_pop(spsc_ring_t *r, uint32_t *out) {\n    /* TODO: pop oldest element into *out if non-empty */\n    (void)r;\n    (void)out;\n    return false;\n}\n",
+      "cpp": "#include <array>\n#include <cstddef>\n#include <cstdint>\n\ntemplate <typename T, std::size_t Capacity>\nclass SpscRingBuffer {\n    static_assert(Capacity >= 2, \"Capacity must be at least 2\");\n\npublic:\n    bool push(const T& item) {\n        // TODO: implement zero-allocation push\n        (void)item;\n        return false;\n    }\n\n    bool pop(T& out) {\n        // TODO: implement zero-allocation pop\n        (void)out;\n        return false;\n    }\n\n    std::size_t size() const noexcept {\n        // TODO: return current element count\n        return 0;\n    }\n\nprivate:\n    std::array<T, Capacity> buf_{};\n    std::size_t head_{0};\n    std::size_t tail_{0};\n};\n"
+    }
+  },
+  {
+    "id": "hw-reg-bitfield-set",
+    "title": "Hardware Register Bitfield Set",
+    "difficulty": "Easy",
+    "tags": ["MMIO", "Bitwise", "UB Prevention", "Embedded"],
+    "summary": "Write a safe 32-bit hardware register bitfield setter that avoids shift-width undefined behavior such as 1U << 32.",
+    "description": "Embedded firmware frequently configures multi-bit fields inside 32-bit memory-mapped control registers.\n\nGiven a current 32-bit register value, a starting bit offset (0..31), a field width (1..32), and an unsigned field value, return the updated 32-bit register value with only `[bit_offset, bit_offset + width)` modified. Guard against invalid widths/offsets and never shift a 32-bit unsigned value by 32 or more bits.",
+    "constraints": [
+      "32-bit unsigned register width (uint32_t).",
+      "Never perform `1u << 32` or shift by >= 32 on a uint32_t.",
+      "Mask incoming field values to `width` bits before shifting.",
+      "Validate `bit_offset < 32`, `width >= 1`, `width <= 32`, and `bit_offset + width <= 32`."
+    ],
+    "examples": [
+      {
+        "input": "reg = 0xFFFFFFFFu, bit_offset = 4, width = 4, field_val = 0xAu",
+        "output": "0xFFFFFFAFu (bits 4..7 become 1010b)"
+      },
+      {
+        "input": "reg = 0x00000000u, bit_offset = 0, width = 32, field_val = 0x12345678u",
+        "output": "0x12345678u (full 32-bit mask without shifting by 32)"
+      }
+    ],
+    "starterCode": {
+      "c": "#include <stdbool.h>\n#include <stdint.h>\n\n/* Sets [bit_offset, bit_offset + width) in *reg to masked field_val.\n * Returns true on valid parameters, false otherwise without UB.\n */\nbool reg_set_field(uint32_t *reg, uint32_t bit_offset, uint32_t width, uint32_t field_val) {\n    /* TODO: validate inputs, build safe mask, and update *reg */\n    (void)reg;\n    (void)bit_offset;\n    (void)width;\n    (void)field_val;\n    return false;\n}\n",
+      "cpp": "#include <cstdint>\n\n// Returns updated 32-bit register value with [offset, offset + width)\n// set to masked value. Avoids UB when width == 32 or offset + width == 32.\nconstexpr uint32_t set_bitfield(uint32_t reg,\n                                uint32_t offset,\n                                uint32_t width,\n                                uint32_t value) noexcept {\n    // TODO: implement safe bitfield update\n    (void)reg;\n    (void)offset;\n    (void)width;\n    (void)value;\n    return 0u;\n}\n"
+    }
+  },
+  {
+    "id": "first-missing-positive",
+    "title": "First Missing Positive",
+    "difficulty": "Medium",
+    "tags": ["Arrays", "In-Place", "O(1) Space", "Algorithms"],
+    "summary": "Find the smallest missing positive integer (1, 2, 3, ...) in O(n) time and O(1) auxiliary space.",
+    "description": "Given an unsorted array of signed 32-bit integers of length `n`, find the smallest positive integer (`>= 1`) that does not appear in the array.\n\nYour solution must run in O(n) time and use O(1) extra memory by placing valid values `x` (`1 <= x <= n`) into their target index `x - 1` via swaps or index marking.",
+    "constraints": [
+      "Time complexity: O(n).",
+      "Auxiliary space complexity: O(1).",
+      "Array may contain negative numbers, zeros, duplicates, and integers > n."
+    ],
+    "examples": [
+      {
+        "input": "nums = [3, 4, -1, 1]",
+        "output": "2"
+      },
+      {
+        "input": "nums = [1, 2, 0]",
+        "output": "3"
+      }
+    ],
+    "starterCode": {
+      "c": "#include <stddef.h>\n\nint first_missing_positive(int *nums, size_t n) {\n    /* TODO: O(n) time, O(1) auxiliary space */\n    (void)nums;\n    (void)n;\n    return 1;\n}\n",
+      "cpp": "#include <vector>\n\nint firstMissingPositive(std::vector<int>& nums) {\n    // TODO: O(n) time, O(1) auxiliary space\n    (void)nums;\n    return 1;\n}\n"
+    }
+  },
+  {
+    "id": "custom-aligned-allocator",
+    "title": "Custom Aligned Memory Allocator",
+    "difficulty": "Hard",
+    "tags": ["Memory Management", "Alignment", "DMA / SIMD", "Pointers"],
+    "summary": "Implement aligned_alloc_custom and aligned_free_custom for DMA descriptors and SIMD buffers.",
+    "description": "GPU compute kernels, SIMD vector paths, and DMA engines require buffers aligned to strict power-of-two boundaries (such as 16, 32, 64, or 4096 bytes).\n\nImplement `aligned_alloc_custom(size_t alignment, size_t size)` and `aligned_free_custom(void *ptr)` built on top of standard `malloc`/`free`. Ensure `alignment` is a non-zero power of two, handle `size == 0` cleanly, store metadata so `aligned_free_custom` frees the original base pointer safely, and avoid unaligned pointer dereferences.",
+    "constraints": [
+      "`alignment` must be a power of two and >= sizeof(void*).",
+      "Returned non-NULL pointer must satisfy `((uintptr_t)ptr % alignment) == 0`.",
+      "Passing NULL to `aligned_free_custom` must be a safe no-op.",
+      "No memory leaks or undefined pointer arithmetic."
+    ],
+    "examples": [
+      {
+        "input": "ptr = aligned_alloc_custom(64, 256); aligned_free_custom(ptr);",
+        "output": "ptr != NULL and ((uintptr_t)ptr & 63u) == 0; freed cleanly without leak."
+      },
+      {
+        "input": "aligned_alloc_custom(3, 64)",
+        "output": "NULL (3 is not a power of two)."
+      }
+    ],
+    "starterCode": {
+      "c": "#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n\nvoid *aligned_alloc_custom(size_t alignment, size_t size) {\n    /* TODO: allocate aligned block and store original pointer metadata */\n    (void)alignment;\n    (void)size;\n    return NULL;\n}\n\nvoid aligned_free_custom(void *ptr) {\n    /* TODO: recover original allocation pointer and call free */\n    (void)ptr;\n}\n",
+      "cpp": "#include <cstddef>\n#include <cstdint>\n#include <cstdlib>\n\nvoid* aligned_alloc_custom(std::size_t alignment, std::size_t size) {\n    // TODO: allocate aligned block and store original pointer metadata\n    (void)alignment;\n    (void)size;\n    return nullptr;\n}\n\nvoid aligned_free_custom(void* ptr) noexcept {\n    // TODO: recover original allocation pointer and call std::free\n    (void)ptr;\n}\n"
+    }
+  },
+  {
+    "id": "fixed-capacity-lru-cache",
+    "title": "Fixed-Capacity LRU Cache",
+    "difficulty": "Medium",
+    "tags": ["Data Structures", "Hash + List", "O(1) Ops", "Caching"],
+    "summary": "Implement a fixed-capacity Least Recently Used (LRU) cache with O(1) get and put operations.",
+    "description": "Hardware shader/instruction caches and software translation caches evict the least recently used entry when capacity is reached.\n\nImplement a fixed-capacity LRU cache supporting `get(key)` and `put(key, value)` in O(1) average time. Both `get` and `put` on an existing key mark that entry as most recently used. Evict the least recently used entry when inserting a new key at full capacity.",
+    "constraints": [
+      "Average O(1) time for both get and put.",
+      "Capacity >= 1; never exceed capacity entries.",
+      "Updating an existing key updates its value and promotes it to most-recently-used."
+    ],
+    "examples": [
+      {
+        "input": "capacity=2; put(1, 10); put(2, 20); get(1) -> 10; put(3, 30); get(2)",
+        "output": "get(1) returns 10; key 2 is evicted; get(2) indicates miss (-1 or false)."
+      }
+    ],
+    "starterCode": {
+      "c": "#include <stdbool.h>\n#include <stddef.h>\n\ntypedef struct lru_cache lru_cache_t;\n\nlru_cache_t *lru_create(size_t capacity) {\n    /* TODO: allocate fixed-capacity LRU cache */\n    (void)capacity;\n    return NULL;\n}\n\nbool lru_get(lru_cache_t *cache, int key, int *out_val) {\n    /* TODO: O(1) lookup and MRU promotion */\n    (void)cache;\n    (void)key;\n    (void)out_val;\n    return false;\n}\n\nbool lru_put(lru_cache_t *cache, int key, int val) {\n    /* TODO: O(1) insert/update and LRU eviction */\n    (void)cache;\n    (void)key;\n    (void)val;\n    return false;\n}\n\nvoid lru_destroy(lru_cache_t *cache) {\n    /* TODO: free all allocations */\n    (void)cache;\n}\n",
+      "cpp": "#include <cstddef>\n#include <list>\n#include <unordered_map>\n#include <utility>\n\nclass LruCache {\npublic:\n    explicit LruCache(std::size_t capacity) : capacity_(capacity) {}\n\n    bool get(int key, int& out_val) {\n        // TODO: O(1) lookup and MRU promotion\n        (void)key;\n        (void)out_val;\n        return false;\n    }\n\n    void put(int key, int value) {\n        // TODO: O(1) insert/update and LRU eviction\n        (void)key;\n        (void)value;\n    }\n\nprivate:\n    std::size_t capacity_{0};\n};\n"
+    }
+  },
+  {
+    "id": "binary-packet-parser",
+    "title": "Binary Packet Header Parser & Endianness",
+    "difficulty": "Medium",
+    "tags": ["Parsing", "Endianness", "Bounds Safety", "Networking"],
+    "summary": "Parse a big-endian binary packet header safely with strict bounds checks and XOR checksum verification.",
+    "description": "Network and bus protocol parsers receive untrusted byte buffers (`const uint8_t *buf, size_t len`).\n\nSuppose a packet header is 8 bytes:\n- Bytes 0..1: `magic` (uint16 big-endian, must equal `0xA55A`)\n- Bytes 2..3: `payload_len` (uint16 big-endian)\n- Bytes 4..6: reserved (3 bytes)\n- Byte 7: `checksum` (uint8 XOR of bytes 0..6)\n\nValidate buffer length (`len >= 8 + payload_len`), check magic and XOR checksum without unaligned pointer casts or integer overflow in `8 + payload_len`.",
+    "constraints": [
+      "Avoid unaligned `uint16_t*` / `uint32_t*` casts (strict aliasing & alignment safe).",
+      "Prevent addition overflow when checking total packet size.",
+      "Verify `magic == 0xA55Au` and XOR checksum over bytes `0..6`."
+    ],
+    "examples": [
+      {
+        "input": "buf = [0xA5, 0x5A, 0x00, 0x02, 0x00, 0x00, 0x00, 0xFF, 0x11, 0x22], len = 10",
+        "output": "Valid header; magic=0xA55A, payload_len=2, checksum matches (0xA5^0x5A^0x02 == 0xFF)."
+      },
+      {
+        "input": "Truncated buffer where payload_len = 16 but len = 10",
+        "output": "Rejected safely (return false / invalid status)."
+      }
+    ],
+    "starterCode": {
+      "c": "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\ntypedef struct {\n    uint16_t magic;\n    uint16_t payload_len;\n    uint8_t checksum;\n} pkt_header_t;\n\nbool parse_packet_header(const uint8_t *buf, size_t len, pkt_header_t *out_hdr) {\n    /* TODO: bounds-safe big-endian decode + magic + XOR checksum */\n    (void)buf;\n    (void)len;\n    (void)out_hdr;\n    return false;\n}\n",
+      "cpp": "#include <cstddef>\n#include <cstdint>\n#include <optional>\n#include <span>\n\nstruct PacketHeader {\n    uint16_t magic{};\n    uint16_t payload_len{};\n    uint8_t checksum{};\n};\n\nstd::optional<PacketHeader> parse_packet_header(std::span<const uint8_t> bytes) noexcept {\n    // TODO: bounds-safe big-endian decode + magic + XOR checksum\n    (void)bytes;\n    return std::nullopt;\n}\n"
+    }
+  },
+  {
+    "id": "tick-wraparound-timeout",
+    "title": "32-Bit Tick Wrap-Around & Timeout Check",
+    "difficulty": "Easy",
+    "tags": ["RTOS", "Timers", "Wrap-Around", "Embedded"],
+    "summary": "Check elapsed time and timeout expiration across 32-bit unsigned millisecond/tick counter wrap-around.",
+    "description": "In embedded RTOS kernels, a 32-bit monotonic tick counter wraps from `0xFFFFFFFFu` back to `0x00000000u` roughly every 49.7 days at 1 ms per tick.\n\nImplement `elapsed_ticks(uint32_t now, uint32_t start)` and `has_timed_out(uint32_t now, uint32_t start, uint32_t timeout)` using unsigned modular subtraction `(now - start)` so wrap-around works seamlessly for intervals up to `UINT32_MAX / 2`.",
+    "constraints": [
+      "Use unsigned 32-bit modular arithmetic (`uint32_t`).",
+      "Handle `now < start` when the 32-bit counter wraps past `0xFFFFFFFFu`.",
+      "Do not rely on signed overflow UB."
+    ],
+    "examples": [
+      {
+        "input": "start = 0xFFFFFFF0u, now = 0x00000010u, timeout = 32u",
+        "output": "elapsed_ticks = 32u (0x20u); has_timed_out = true (32 >= 32)."
+      },
+      {
+        "input": "start = 0xFFFFFFF0u, now = 0x00000005u, timeout = 32u",
+        "output": "elapsed_ticks = 21u (0x15u); has_timed_out = false (21 < 32)."
+      }
+    ],
+    "starterCode": {
+      "c": "#include <stdbool.h>\n#include <stdint.h>\n\nuint32_t elapsed_ticks(uint32_t now, uint32_t start) {\n    /* TODO: wrap-safe unsigned elapsed ticks */\n    (void)now;\n    (void)start;\n    return 0u;\n}\n\nbool has_timed_out(uint32_t now, uint32_t start, uint32_t timeout_ticks) {\n    /* TODO: return true if elapsed >= timeout_ticks */\n    (void)now;\n    (void)start;\n    (void)timeout_ticks;\n    return false;\n}\n",
+      "cpp": "#include <cstdint>\n\nconstexpr uint32_t elapsed_ticks(uint32_t now, uint32_t start) noexcept {\n    // TODO: wrap-safe unsigned elapsed ticks\n    (void)now;\n    (void)start;\n    return 0u;\n}\n\nconstexpr bool has_timed_out(uint32_t now, uint32_t start, uint32_t timeout_ticks) noexcept {\n    // TODO: return true if elapsed >= timeout_ticks\n    (void)now;\n    (void)start;\n    (void)timeout_ticks;\n    return false;\n}\n"
+    }
+  },
+  {
+    "id": "bounded-blocking-queue",
+    "title": "Thread-Safe Bounded Blocking Queue",
+    "difficulty": "Hard",
+    "tags": ["Multithreading", "Mutex / Condvar", "Synchronization", "Systems"],
+    "summary": "Implement a thread-safe bounded blocking queue with mutex + condition variables and while-loop predicate checks.",
+    "description": "Multi-threaded producer/consumer pipelines often use a bounded blocking queue to apply backpressure.\n\nImplement `push` (blocks while full) and `pop` (blocks while empty) using a mutex and condition variable(s). Always re-check queue state inside a `while` loop rather than an `if` statement to guard against spurious wakeups and stolen wakeups.",
+    "constraints": [
+      "Use `while` loops (never `if`) when waiting on condition variables.",
+      "Protect shared queue state and counts exclusively under the mutex.",
+      "Avoid deadlocks, data races, and resource leaks."
+    ],
+    "examples": [
+      {
+        "input": "Capacity = 2; two producers push while consumer pops slowly",
+        "output": "Producers block cleanly when full without busy-spinning or dropping items."
+      }
+    ],
+    "starterCode": {
+      "c": "#include <pthread.h>\n#include <stdbool.h>\n#include <stddef.h>\n\ntypedef struct {\n    int *items;\n    size_t capacity;\n    size_t head;\n    size_t tail;\n    size_t count;\n    pthread_mutex_t mtx;\n    pthread_cond_t not_empty;\n    pthread_cond_t not_full;\n} bq_t;\n\nint bq_init(bq_t *q, size_t capacity) {\n    /* TODO: allocate buffer and init mutex + condvars */\n    (void)q;\n    (void)capacity;\n    return -1;\n}\n\nvoid bq_push(bq_t *q, int val) {\n    /* TODO: block while full using while loop */\n    (void)q;\n    (void)val;\n}\n\nint bq_pop(bq_t *q) {\n    /* TODO: block while empty using while loop */\n    (void)q;\n    return 0;\n}\n\nvoid bq_destroy(bq_t *q) {\n    /* TODO: destroy sync primitives and free buffer */\n    (void)q;\n}\n",
+      "cpp": "#include <condition_variable>\n#include <cstddef>\n#include <mutex>\n#include <queue>\n\ntemplate <typename T>\nclass BoundedBlockingQueue {\npublic:\n    explicit BoundedBlockingQueue(std::size_t capacity) : capacity_(capacity) {}\n\n    void push(T item) {\n        // TODO: lock mutex, wait while full in while loop, push, notify\n        (void)item;\n    }\n\n    T pop() {\n        // TODO: lock mutex, wait while empty in while loop, pop, notify\n        return T{};\n    }\n\nprivate:\n    std::size_t capacity_{0};\n    mutable std::mutex mtx_;\n    std::condition_variable cv_not_empty_;\n    std::condition_variable cv_not_full_;\n    std::queue<T> q_;\n};\n"
+    }
+  }
+]

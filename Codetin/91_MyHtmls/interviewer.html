@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline C / C++ Systems Interview Studio (Ollama 4GB VRAM)</title>
+  <style>
+    :root {
+      --bg-app: #0b0f17;
+      --bg-panel: #111827;
+      --bg-card: #172033;
+      --bg-editor: #090d14;
+      --bg-input: #1e293b;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --border: #263248;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --accent-subtle: rgba(56, 189, 248, 0.14);
+      --ok: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.14);
+      --warn: #eab308;
+      --warn-bg: rgba(234, 179, 8, 0.14);
+      --err: #ef4444;
+      --err-bg: rgba(239, 68, 68, 0.14);
+      --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --col-left: 1.05fr;
+      --col-center: 1.35fr;
+      --col-right: 1.05fr;
+    }
+
+    html[data-theme="light"] {
+      --bg-app: #f1f5f9;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-editor: #f8fafc;
+      --bg-input: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border: #cbd5e1;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --accent-subtle: rgba(2, 132, 199, 0.12);
+      --ok: #16a34a;
+      --ok-bg: rgba(22, 163, 74, 0.12);
+      --warn: #ca8a04;
+      --warn-bg: rgba(202, 138, 4, 0.14);
+      --err: #dc2626;
+      --err-bg: rgba(220, 38, 38, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 14px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-subtle);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    select, button {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      color: var(--text-primary);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 9px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    select:hover, button:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #06101c;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.danger {
+      color: var(--err);
+      border-color: rgba(239, 68, 68, 0.35);
+      background: var(--err-bg);
+    }
+
+    button.danger:hover:not(:disabled) {
+      border-color: var(--err);
+    }
+
+    button.compact {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .conn-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--warn);
+    }
+
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+
+    /* Main 3-Pane Resizable Workspace */
+    main.workspace {
+      display: grid;
+      grid-template-columns: var(--col-left) 8px var(--col-center) 8px var(--col-right);
+      gap: 0;
+      padding: 10px;
+      min-height: 0;
+      overflow: hidden;
+      user-select: auto;
+    }
+
+    main.workspace.resizing {
+      user-select: none;
+      cursor: col-resize;
+    }
+
+    .resizer {
+      width: 8px;
+      cursor: col-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 5;
+    }
+
+    .resizer::after {
+      content: "";
+      width: 2px;
+      height: 36px;
+      border-radius: 2px;
+      background: var(--border);
+      transition: background 0.15s ease, height 0.15s ease;
+    }
+
+    .resizer:hover::after,
+    .resizer.active::after {
+      background: var(--accent);
+      height: 64px;
+    }
+
+    @media (max-width: 1080px) {
+      html, body {
+        overflow: auto;
+      }
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+      }
+      main.workspace {
+        grid-template-columns: 1fr !important;
+        gap: 10px;
+        overflow: visible;
+      }
+      .resizer {
+        display: none;
+      }
+      .pane {
+        min-height: 360px;
+      }
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-height: 0;
+      min-width: 180px;
+      overflow: hidden;
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .pane-body {
+      padding: 14px;
+      overflow-y: auto;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Left Pane: Problem Spec & Custom Input */
+    .prob-title {
+      margin: 0 0 8px 0;
+      font-size: 18px;
+      line-height: 1.3;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+
+    .pill.diff-easy {
+      color: var(--ok);
+      background: var(--ok-bg);
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+
+    .pill.diff-medium {
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-color: rgba(234, 179, 8, 0.3);
+    }
+
+    .pill.diff-hard {
+      color: var(--err);
+      background: var(--err-bg);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin: 14px 0 6px 0;
+    }
+
+    .prob-desc {
+      margin: 0;
+      white-space: pre-line;
+      color: var(--text-primary);
+    }
+
+    .constraints-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text-secondary);
+    }
+
+    .constraints-list li {
+      margin-bottom: 4px;
+    }
+
+    .example-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .example-card div {
+      margin-bottom: 3px;
+      word-break: break-word;
+    }
+
+    .example-card div:last-child {
+      margin-bottom: 0;
+    }
+
+    .custom-field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+      display: block;
+    }
+
+    .custom-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-editor);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+
+    .custom-input:focus,
+    .custom-textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .custom-textarea {
+      width: 100%;
+      flex: 1;
+      min-height: 220px;
+      resize: vertical;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-editor);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+      outline: none;
+    }
+
+    /* Center Pane: Editor */
+    .editor-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .editor-wrap {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      background: var(--bg-editor);
+      position: relative;
+    }
+
+    .line-numbers {
+      width: 46px;
+      padding: 12px 8px 12px 0;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-muted);
+      background: var(--bg-card);
+      border-right: 1px solid var(--border);
+      user-select: none;
+      overflow: hidden;
+      flex-shrink: 0;
+      white-space: pre;
+    }
+
+    textarea#codeEditor {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      resize: none;
+      border: 0;
+      outline: none;
+      padding: 12px;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      tab-size: 4;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    /* Right Pane: Evaluation */
+    .verdict-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .verdict-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .verdict-badge {
+      font-weight: 700;
+      font-size: 13px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+    }
+
+    .verdict-strong-hire, .verdict-hire {
+      color: var(--ok);
+      background: var(--ok-bg);
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .verdict-lean-no-hire {
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-color: rgba(234, 179, 8, 0.35);
+    }
+
+    .verdict-no-hire {
+      color: var(--err);
+      background: var(--err-bg);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .score-big {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .verdict-summary {
+      margin: 6px 0 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .criterion-item {
+      margin-bottom: 10px;
+    }
+
+    .criterion-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .criterion-name {
+      font-weight: 600;
+    }
+
+    .criterion-val {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+    }
+
+    .bar-track {
+      height: 7px;
+      background: var(--bg-input);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    .complexity-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .cx-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+
+    .feedback-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+    }
+
+    .feedback-list li {
+      margin-bottom: 5px;
+    }
+
+    .muted-note {
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Footer Dual Status Bar */
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .status-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    .status-detail-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-secondary);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <span>C / C++ Systems Interview</span>
+        <span class="brand-badge">Qualcomm / AMD • 4GB VRAM</span>
+      </div>
+
+      <div class="header-controls">
+        <label for="problemSelect" class="sr-only">Select Problem</label>
+        <select id="problemSelect" title="Select Custom mode or a bank problem"></select>
+
+        <button id="randomBtn" type="button" title="Pick a different random question from the bank">Random</button>
+        <button id="syncBankBtn" type="button" title="Reload ./question_bank.json over HTTP">Sync Bank</button>
+        <button id="loadJsonBtn" type="button" title="Load question_bank.json from disk">Load JSON</button>
+        <input id="jsonFileInput" type="file" accept=".json,application/json" class="sr-only" />
+
+        <label for="modelSelect" class="sr-only">Select Ollama Model</label>
+        <select id="modelSelect" title="Select local Ollama model (4GB VRAM models prioritized)">
+          <option value="qwen2.5-coder:3b">qwen2.5-coder:3b</option>
+        </select>
+
+        <button id="ollamaConnBtn" type="button" class="conn-btn" title="Connect / check Ollama and refresh installed models">
+          <span id="headerConnDot" class="dot warn"></span>
+          <span id="headerConnLabel">Ollama: Checking...</span>
+        </button>
+
+        <button id="disconnectOllamaBtn" type="button" title="Disconnect UI from Ollama without unloading models">Disconnect</button>
+        <button id="closeOllamaBtn" type="button" class="danger" title="Unload active model from 4GB GPU VRAM and disconnect Ollama">Close Ollama</button>
+
+        <button id="resetLayoutBtn" type="button" title="Reset column widths to default">Reset Widths</button>
+        <button id="themeToggleBtn" type="button" title="Toggle light or dark theme">Light Mode</button>
+      </div>
+    </header>
+
+    <main class="workspace" id="workspaceGrid">
+      <!-- Left Pane: Specification / Custom Question -->
+      <section class="pane" id="leftPane" aria-label="Problem Specification">
+        <div class="pane-header">
+          <span id="leftPaneTitle">Problem Specification</span>
+          <span id="questionCounter" class="muted-note">1 / 8</span>
+        </div>
+        <div class="pane-body" id="problemSpecBody"></div>
+      </section>
+
+      <div class="resizer" id="resizerLeft" role="separator" aria-orientation="vertical" title="Drag to resize Question and Code widths"></div>
+
+      <!-- Center Pane: Code Editor -->
+      <section class="pane" id="centerPane" aria-label="Code Editor">
+        <div class="pane-header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span>Editor</span>
+            <label for="langSelect" class="sr-only">Language</label>
+            <select id="langSelect" aria-label="Language">
+              <option value="c">C</option>
+              <option value="cpp">C++</option>
+            </select>
+          </div>
+          <div class="editor-toolbar-right">
+            <button id="resetCodeBtn" type="button" class="compact" title="Restore starter template for current language">Reset</button>
+            <button id="evaluateBtn" type="button" class="primary compact" title="Evaluate solution with local Ollama model">Evaluate</button>
+          </div>
+        </div>
+        <div class="editor-wrap">
+          <div id="lineNumbers" class="line-numbers" aria-hidden="true">1</div>
+          <textarea id="codeEditor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+        </div>
+      </section>
+
+      <div class="resizer" id="resizerRight" role="separator" aria-orientation="vertical" title="Drag to resize Code and Evaluation widths"></div>
+
+      <!-- Right Pane: Evaluation Results -->
+      <section class="pane" id="rightPane" aria-label="Evaluation Results">
+        <div class="pane-header">
+          <span>Systems Evaluation</span>
+          <span id="evalModelTag" class="muted-note">No run yet</span>
+        </div>
+        <div class="pane-body" id="evalResultsBody">
+          <p class="muted-note">
+            Write your C or C++ solution in the center pane and click <strong>Evaluate</strong>.
+            Scoring uses deterministic totals across Correctness (35), Complexity (25), Systems Efficiency (20), and Code Quality (20).
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="status-pills">
+        <div id="bankStatusPill" class="status-pill" title="Question bank status">
+          <span id="bankDot" class="dot warn"></span>
+          <span id="bankStatusText">Bank: Loading...</span>
+        </div>
+        <div id="evalStatusPill" class="status-pill" title="Ollama evaluation engine status">
+          <span id="evalDot" class="dot warn"></span>
+          <span id="evalStatusText">Eval: Checking Ollama...</span>
+        </div>
+      </div>
+
+      <div class="status-detail-wrap">
+        <span id="footerDetail">Initializing local question bank and Ollama endpoint...</span>
+        <button id="retryBankBtn" type="button" class="compact">Retry Bank</button>
+        <button id="retryOllamaBtn" type="button" class="compact">Retry Ollama</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const OLLAMA_ENDPOINTS = [
+        "http://127.0.0.1:11434",
+        "http://localhost:11434"
+      ];
+
+      const VRAM_4GB_PRIORITY = [
+        "qwen2.5-coder:3b",
+        "qwen3.5:2b",
+        "phi4-mini",
+        "llama3.2:3b"
+      ];
+
+      const THEME_STORAGE_KEY = "cpp_interview_theme_v1";
+      const MODEL_STORAGE_KEY = "cpp_interview_model_v1";
+      const LAYOUT_STORAGE_KEY = "cpp_interview_layout_v1";
+      const CUSTOM_STORAGE_KEY = "cpp_interview_custom_q_v1";
+
+      const CUSTOM_QUESTION_TEMPLATE = {
+        id: "__custom__",
+        title: "Custom Systems / Algorithm Problem",
+        difficulty: "Custom",
+        tags: ["Custom Prompt"],
+        starterCode: {
+          c: "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n#include <stdio.h>\n\n/* Implement your C solution for the custom question */\n",
+          cpp: "#include <cstddef>\n#include <cstdint>\n#include <iostream>\n#include <vector>\n\n// Implement your C++ solution for the custom question\n"
+        }
+      };
+
+      const FALLBACK_QUESTIONS = [
+        {
+          id: "spsc-ring-buffer",
+          title: "Fixed-Capacity SPSC Ring Buffer",
+          difficulty: "Medium",
+          tags: ["Lock-Free", "Concurrency", "Cache Locality", "Zero-Alloc"],
+          summary: "Implement a fixed-capacity Single-Producer Single-Consumer (SPSC) ring buffer with zero heap allocation after initialization.",
+          description: "Design and implement a fixed-capacity Single-Producer Single-Consumer ring buffer suitable for low-latency DMA or driver ring queues on Qualcomm/AMD hardware.\n\nSupport pushing and popping elements without dynamic memory allocation during steady-state operation. Avoid ambiguous full vs. empty states and undefined behavior.",
+          constraints: [
+            "Zero dynamic memory allocation inside push or pop.",
+            "Single producer calls push; single consumer calls pop.",
+            "Handle full and empty conditions safely without UB."
+          ],
+          examples: [
+            {
+              input: "Capacity = 4; push(10), push(20), push(30); pop() -> 10",
+              output: "push returns true for 10, 20, 30; pop returns 10."
+            }
+          ],
+          starterCode: {
+            c: "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\n#define RING_CAP 64u\n\ntypedef struct {\n    uint32_t data[RING_CAP];\n    size_t head;\n    size_t tail;\n} spsc_ring_t;\n\nstatic inline void spsc_init(spsc_ring_t *r) {\n    /* TODO: initialize ring state */\n    (void)r;\n}\n\nstatic inline bool spsc_push(spsc_ring_t *r, uint32_t val) {\n    /* TODO: push element if space available */\n    (void)r;\n    (void)val;\n    return false;\n}\n\nstatic inline bool spsc_pop(spsc_ring_t *r, uint32_t *out) {\n    /* TODO: pop oldest element into *out if non-empty */\n    (void)r;\n    (void)out;\n    return false;\n}\n",
+            cpp: "#include <array>\n#include <cstddef>\n#include <cstdint>\n\ntemplate <typename T, std::size_t Capacity>\nclass SpscRingBuffer {\n    static_assert(Capacity >= 2, \"Capacity must be at least 2\");\n\npublic:\n    bool push(const T& item) {\n        // TODO: implement zero-allocation push\n        (void)item;\n        return false;\n    }\n\n    bool pop(T& out) {\n        // TODO: implement zero-allocation pop\n        (void)out;\n        return false;\n    }\n\n    std::size_t size() const noexcept {\n        // TODO: return current element count\n        return 0;\n    }\n\nprivate:\n    std::array<T, Capacity> buf_{};\n    std::size_t head_{0};\n    std::size_t tail_{0};\n};\n"
+          }
+        },
+        {
+          id: "hw-reg-bitfield-set",
+          title: "Hardware Register Bitfield Set",
+          difficulty: "Easy",
+          tags: ["MMIO", "Bitwise", "UB Prevention", "Embedded"],
+          summary: "Write a safe 32-bit hardware register bitfield setter that avoids shift-width UB such as 1U << 32.",
+          description: "Given a 32-bit register value, starting bit offset (0..31), field width (1..32), and unsigned field value, update [bit_offset, bit_offset + width) safely without shifting a uint32_t by >= 32 bits.",
+          constraints: [
+            "Never shift uint32_t by >= 32 bits.",
+            "Mask incoming field value to width bits.",
+            "Validate bit_offset and width bounds."
+          ],
+          examples: [
+            {
+              input: "reg = 0xFFFFFFFFu, bit_offset = 4, width = 4, field_val = 0xAu",
+              output: "0xFFFFFFAFu"
+            }
+          ],
+          starterCode: {
+            c: "#include <stdbool.h>\n#include <stdint.h>\n\nbool reg_set_field(uint32_t *reg, uint32_t bit_offset, uint32_t width, uint32_t field_val) {\n    /* TODO: validate inputs, build safe mask, and update *reg */\n    (void)reg;\n    (void)bit_offset;\n    (void)width;\n    (void)field_val;\n    return false;\n}\n",
+            cpp: "#include <cstdint>\n\nconstexpr uint32_t set_bitfield(uint32_t reg,\n                                uint32_t offset,\n                                uint32_t width,\n                                uint32_t value) noexcept {\n    // TODO: implement safe bitfield update\n    (void)reg;\n    (void)offset;\n    (void)width;\n    (void)value;\n    return 0u;\n}\n"
+          }
+        },
+        {
+          id: "first-missing-positive",
+          title: "First Missing Positive",
+          difficulty: "Medium",
+          tags: ["Arrays", "In-Place", "O(1) Space", "Algorithms"],
+          summary: "Find the smallest missing positive integer in O(n) time and O(1) auxiliary space.",
+          description: "Given an array of signed integers of length n, return the smallest positive integer (>= 1) missing from the array using O(n) time and O(1) auxiliary space.",
+          constraints: [
+            "O(n) time complexity.",
+            "O(1) auxiliary space complexity."
+          ],
+          examples: [
+            {
+              input: "nums = [3, 4, -1, 1]",
+              output: "2"
+            }
+          ],
+          starterCode: {
+            c: "#include <stddef.h>\n\nint first_missing_positive(int *nums, size_t n) {\n    /* TODO: O(n) time, O(1) auxiliary space */\n    (void)nums;\n    (void)n;\n    return 1;\n}\n",
+            cpp: "#include <vector>\n\nint firstMissingPositive(std::vector<int>& nums) {\n    // TODO: O(n) time, O(1) auxiliary space\n    (void)nums;\n    return 1;\n}\n"
+          }
+        },
+        {
+          id: "custom-aligned-allocator",
+          title: "Custom Aligned Memory Allocator",
+          difficulty: "Hard",
+          tags: ["Memory Management", "Alignment", "DMA / SIMD", "Pointers"],
+          summary: "Implement aligned_alloc_custom and aligned_free_custom for DMA descriptors and SIMD buffers.",
+          description: "Allocate power-of-two aligned memory over malloc/free while storing metadata to free the original pointer safely.",
+          constraints: [
+            "alignment must be a non-zero power of two.",
+            "Returned pointer must align to alignment.",
+            "aligned_free_custom(NULL) must be a safe no-op."
+          ],
+          examples: [
+            {
+              input: "aligned_alloc_custom(64, 256)",
+              output: "Non-null pointer aligned to 64 bytes."
+            }
+          ],
+          starterCode: {
+            c: "#include <stddef.h>\n#include <stdint.h>\n#include <stdlib.h>\n\nvoid *aligned_alloc_custom(size_t alignment, size_t size) {\n    /* TODO: allocate aligned block and store original pointer metadata */\n    (void)alignment;\n    (void)size;\n    return NULL;\n}\n\nvoid aligned_free_custom(void *ptr) {\n    /* TODO: recover original allocation pointer and call free */\n    (void)ptr;\n}\n",
+            cpp: "#include <cstddef>\n#include <cstdint>\n#include <cstdlib>\n\nvoid* aligned_alloc_custom(std::size_t alignment, std::size_t size) {\n    // TODO: allocate aligned block and store original pointer metadata\n    (void)alignment;\n    (void)size;\n    return nullptr;\n}\n\nvoid aligned_free_custom(void* ptr) noexcept {\n    // TODO: recover original allocation pointer and call std::free\n    (void)ptr;\n}\n"
+          }
+        },
+        {
+          id: "fixed-capacity-lru-cache",
+          title: "Fixed-Capacity LRU Cache",
+          difficulty: "Medium",
+          tags: ["Data Structures", "Hash + List", "O(1) Ops", "Caching"],
+          summary: "Implement a fixed-capacity LRU cache with O(1) get and put operations.",
+          description: "Support O(1) get and put on a fixed-capacity cache, evicting the least recently used key when full.",
+          constraints: [
+            "O(1) average get and put.",
+            "Capacity >= 1."
+          ],
+          examples: [
+            {
+              input: "capacity=2; put(1,10); put(2,20); get(1)->10; put(3,30)",
+              output: "Key 2 evicted; key 1 and 3 remain."
+            }
+          ],
+          starterCode: {
+            c: "#include <stdbool.h>\n#include <stddef.h>\n\ntypedef struct lru_cache lru_cache_t;\n\nlru_cache_t *lru_create(size_t capacity) {\n    /* TODO: allocate fixed-capacity LRU cache */\n    (void)capacity;\n    return NULL;\n}\n\nbool lru_get(lru_cache_t *cache, int key, int *out_val) {\n    /* TODO: O(1) lookup and MRU promotion */\n    (void)cache;\n    (void)key;\n    (void)out_val;\n    return false;\n}\n\nbool lru_put(lru_cache_t *cache, int key, int val) {\n    /* TODO: O(1) insert/update and LRU eviction */\n    (void)cache;\n    (void)key;\n    (void)val;\n    return false;\n}\n\nvoid lru_destroy(lru_cache_t *cache) {\n    /* TODO: free all allocations */\n    (void)cache;\n}\n",
+            cpp: "#include <cstddef>\n#include <list>\n#include <unordered_map>\n\nclass LruCache {\npublic:\n    explicit LruCache(std::size_t capacity) : capacity_(capacity) {}\n\n    bool get(int key, int& out_val) {\n        // TODO: O(1) lookup and MRU promotion\n        (void)key;\n        (void)out_val;\n        return false;\n    }\n\n    void put(int key, int value) {\n        // TODO: O(1) insert/update and LRU eviction\n        (void)key;\n        (void)value;\n    }\n\nprivate:\n    std::size_t capacity_{0};\n};\n"
+          }
+        },
+        {
+          id: "binary-packet-parser",
+          title: "Binary Packet Header Parser & Endianness",
+          difficulty: "Medium",
+          tags: ["Parsing", "Endianness", "Bounds Safety", "Networking"],
+          summary: "Parse a big-endian binary packet header safely with strict bounds checks and XOR checksum verification.",
+          description: "Decode an 8-byte big-endian header (magic 0xA55A at bytes 0..1, payload_len at bytes 2..3, reserved 4..6, XOR checksum of bytes 0..6 at byte 7) without unaligned casts or length overflow.",
+          constraints: [
+            "Avoid unaligned pointer casts.",
+            "Check total length safely against overflow.",
+            "Verify magic and XOR checksum."
+          ],
+          examples: [
+            {
+              input: "buf = [0xA5, 0x5A, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF], len = 8",
+              output: "Valid header."
+            }
+          ],
+          starterCode: {
+            c: "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n\ntypedef struct {\n    uint16_t magic;\n    uint16_t payload_len;\n    uint8_t checksum;\n} pkt_header_t;\n\nbool parse_packet_header(const uint8_t *buf, size_t len, pkt_header_t *out_hdr) {\n    /* TODO: bounds-safe big-endian decode + magic + XOR checksum */\n    (void)buf;\n    (void)len;\n    (void)out_hdr;\n    return false;\n}\n",
+            cpp: "#include <cstddef>\n#include <cstdint>\n#include <optional>\n#include <span>\n\nstruct PacketHeader {\n    uint16_t magic{};\n    uint16_t payload_len{};\n    uint8_t checksum{};\n};\n\nstd::optional<PacketHeader> parse_packet_header(std::span<const uint8_t> bytes) noexcept {\n    // TODO: bounds-safe big-endian decode + magic + XOR checksum\n    (void)bytes;\n    return std::nullopt;\n}\n"
+          }
+        },
+        {
+          id: "tick-wraparound-timeout",
+          title: "32-Bit Tick Wrap-Around & Timeout Check",
+          difficulty: "Easy",
+          tags: ["RTOS", "Timers", "Wrap-Around", "Embedded"],
+          summary: "Check elapsed time and timeout expiration across 32-bit unsigned tick counter wrap-around.",
+          description: "Compute elapsed ticks and timeout status across 32-bit uint32_t wrap-around using modular unsigned subtraction.",
+          constraints: [
+            "Use uint32_t modular subtraction.",
+            "Handle now < start wrap-around safely."
+          ],
+          examples: [
+            {
+              input: "start = 0xFFFFFFF0u, now = 0x00000010u, timeout = 32u",
+              output: "elapsed = 32u, timed_out = true"
+            }
+          ],
+          starterCode: {
+            c: "#include <stdbool.h>\n#include <stdint.h>\n\nuint32_t elapsed_ticks(uint32_t now, uint32_t start) {\n    /* TODO: wrap-safe unsigned elapsed ticks */\n    (void)now;\n    (void)start;\n    return 0u;\n}\n\nbool has_timed_out(uint32_t now, uint32_t start, uint32_t timeout_ticks) {\n    /* TODO: return true if elapsed >= timeout_ticks */\n    (void)now;\n    (void)start;\n    (void)timeout_ticks;\n    return false;\n}\n",
+            cpp: "#include <cstdint>\n\nconstexpr uint32_t elapsed_ticks(uint32_t now, uint32_t start) noexcept {\n    // TODO: wrap-safe unsigned elapsed ticks\n    (void)now;\n    (void)start;\n    return 0u;\n}\n\nconstexpr bool has_timed_out(uint32_t now, uint32_t start, uint32_t timeout_ticks) noexcept {\n    // TODO: return true if elapsed >= timeout_ticks\n    (void)now;\n    (void)start;\n    (void)timeout_ticks;\n    return false;\n}\n"
+          }
+        },
+        {
+          id: "bounded-blocking-queue",
+          title: "Thread-Safe Bounded Blocking Queue",
+          difficulty: "Hard",
+          tags: ["Multithreading", "Mutex / Condvar", "Synchronization", "Systems"],
+          summary: "Implement a thread-safe bounded blocking queue with mutex + condition variables and while-loop predicate checks.",
+          description: "Implement blocking push and pop for a bounded queue using mutexes and condition variables with while-loop condition checks.",
+          constraints: [
+            "Use while loops for condition waits.",
+            "Protect all shared state under mutex."
+          ],
+          examples: [
+            {
+              input: "Capacity = 2; push blocks when full, pop blocks when empty",
+              output: "Thread-safe synchronization without data races or deadlocks."
+            }
+          ],
+          starterCode: {
+            c: "#include <pthread.h>\n#include <stdbool.h>\n#include <stddef.h>\n\ntypedef struct {\n    int *items;\n    size_t capacity;\n    size_t head;\n    size_t tail;\n    size_t count;\n    pthread_mutex_t mtx;\n    pthread_cond_t not_empty;\n    pthread_cond_t not_full;\n} bq_t;\n\nint bq_init(bq_t *q, size_t capacity) {\n    /* TODO: allocate buffer and init mutex + condvars */\n    (void)q;\n    (void)capacity;\n    return -1;\n}\n\nvoid bq_push(bq_t *q, int val) {\n    /* TODO: block while full using while loop */\n    (void)q;\n    (void)val;\n}\n\nint bq_pop(bq_t *q) {\n    /* TODO: block while empty using while loop */\n    (void)q;\n    return 0;\n}\n\nvoid bq_destroy(bq_t *q) {\n    /* TODO: destroy sync primitives and free buffer */\n    (void)q;\n}\n",
+            cpp: "#include <condition_variable>\n#include <cstddef>\n#include <mutex>\n#include <queue>\n\ntemplate <typename T>\nclass BoundedBlockingQueue {\npublic:\n    explicit BoundedBlockingQueue(std::size_t capacity) : capacity_(capacity) {}\n\n    void push(T item) {\n        // TODO: lock mutex, wait while full in while loop, push, notify\n        (void)item;\n    }\n\n    T pop() {\n        // TODO: lock mutex, wait while empty in while loop, pop, notify\n        return T{};\n    }\n\nprivate:\n    std::size_t capacity_{0};\n    mutable std::mutex mtx_;\n    std::condition_variable cv_not_empty_;\n    std::condition_variable cv_not_full_;\n    std::queue<T> q_;\n};\n"
+          }
+        }
+      ];
+
+      function loadSavedCustomQuestion() {
+        try {
+          const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              title: typeof parsed.title === "string" ? parsed.title : "Custom Systems / Algorithm Problem",
+              prompt: typeof parsed.prompt === "string" ? parsed.prompt : ""
+            };
+          }
+        } catch (_) {}
+        return {
+          title: "Custom Systems / Algorithm Problem",
+          prompt: ""
+        };
+      }
+
+      const savedCustom = loadSavedCustomQuestion();
+
+      // Application state
+      const state = {
+        questions: FALLBACK_QUESTIONS.slice(),
+        isCustomMode: false,
+        customTitle: savedCustom.title,
+        customPrompt: savedCustom.prompt,
+        activeIndex: 0,
+        language: "c",
+        drafts: {}, // key: `${questionId}:${lang}` -> code string
+        bankStatus: "Fallback (file:// blocked)",
+        bankTone: "warn",
+        ollamaBaseUrl: null,
+        ollamaOnline: false,
+        ollamaDisconnectedManually: false,
+        evaluating: false,
+        models: VRAM_4GB_PRIORITY.slice(),
+        selectedModel: VRAM_4GB_PRIORITY[0],
+        detailMessage: ""
+      };
+
+      // DOM refs
+      const el = {
+        problemSelect: document.getElementById("problemSelect"),
+        randomBtn: document.getElementById("randomBtn"),
+        syncBankBtn: document.getElementById("syncBankBtn"),
+        loadJsonBtn: document.getElementById("loadJsonBtn"),
+        jsonFileInput: document.getElementById("jsonFileInput"),
+        modelSelect: document.getElementById("modelSelect"),
+        ollamaConnBtn: document.getElementById("ollamaConnBtn"),
+        disconnectOllamaBtn: document.getElementById("disconnectOllamaBtn"),
+        closeOllamaBtn: document.getElementById("closeOllamaBtn"),
+        resetLayoutBtn: document.getElementById("resetLayoutBtn"),
+        headerConnDot: document.getElementById("headerConnDot"),
+        headerConnLabel: document.getElementById("headerConnLabel"),
+        themeToggleBtn: document.getElementById("themeToggleBtn"),
+        workspaceGrid: document.getElementById("workspaceGrid"),
+        leftPane: document.getElementById("leftPane"),
+        centerPane: document.getElementById("centerPane"),
+        rightPane: document.getElementById("rightPane"),
+        resizerLeft: document.getElementById("resizerLeft"),
+        resizerRight: document.getElementById("resizerRight"),
+        leftPaneTitle: document.getElementById("leftPaneTitle"),
+        questionCounter: document.getElementById("questionCounter"),
+        problemSpecBody: document.getElementById("problemSpecBody"),
+        langSelect: document.getElementById("langSelect"),
+        resetCodeBtn: document.getElementById("resetCodeBtn"),
+        evaluateBtn: document.getElementById("evaluateBtn"),
+        lineNumbers: document.getElementById("lineNumbers"),
+        codeEditor: document.getElementById("codeEditor"),
+        evalModelTag: document.getElementById("evalModelTag"),
+        evalResultsBody: document.getElementById("evalResultsBody"),
+        bankDot: document.getElementById("bankDot"),
+        bankStatusText: document.getElementById("bankStatusText"),
+        evalDot: document.getElementById("evalDot"),
+        evalStatusText: document.getElementById("evalStatusText"),
+        footerDetail: document.getElementById("footerDetail"),
+        retryBankBtn: document.getElementById("retryBankBtn"),
+        retryOllamaBtn: document.getElementById("retryOllamaBtn")
+      };
+
+      function setDetail(msg) {
+        state.detailMessage = msg;
+        el.footerDetail.textContent = msg;
+      }
+
+      function renderBankStatus() {
+        el.bankDot.className = "dot " + state.bankTone;
+        el.bankStatusText.textContent = `Bank: ${state.bankStatus} (${state.questions.length})`;
+      }
+
+      function renderEvalStatus(customLabel, customTone) {
+        let tone = customTone || "warn";
+        let label = customLabel;
+
+        if (!label) {
+          if (state.evaluating) {
+            tone = "warn";
+            label = `Eval: Evaluating (${state.selectedModel})...`;
+          } else if (state.ollamaOnline) {
+            tone = "ok";
+            label = `Eval: Ready (${state.selectedModel})`;
+          } else if (state.ollamaDisconnectedManually) {
+            tone = "warn";
+            label = "Eval: Disconnected";
+          } else {
+            tone = "err";
+            label = "Eval: Ollama Offline / Starting";
+          }
+        }
+
+        el.evalDot.className = "dot " + tone;
+        el.evalStatusText.textContent = label;
+
+        el.headerConnDot.className = "dot " + tone;
+        if (state.evaluating) {
+          el.headerConnLabel.textContent = "Ollama: Evaluating...";
+        } else if (state.ollamaOnline) {
+          const shortHost = state.ollamaBaseUrl ? state.ollamaBaseUrl.replace(/^https?:\/\//, "") : "local";
+          el.headerConnLabel.textContent = `Ollama: Online (${shortHost})`;
+        } else if (state.ollamaDisconnectedManually) {
+          el.headerConnLabel.textContent = "Ollama: Disconnected (Click to Connect)";
+        } else {
+          el.headerConnLabel.textContent = "Ollama: Offline (Click to Retry)";
+        }
+
+        el.disconnectOllamaBtn.disabled = !state.ollamaOnline || state.evaluating;
+        el.closeOllamaBtn.disabled = state.evaluating;
+      }
+
+      // Theme persistence
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        const theme = saved === "light" ? "light" : "dark";
+        applyTheme(theme);
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        localStorage.setItem(THEME_STORAGE_KEY, theme);
+        el.themeToggleBtn.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+      }
+
+      // Resizable Panes
+      function initPaneResizers() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(LAYOUT_STORAGE_KEY) || "null");
+          if (saved && Array.isArray(saved) && saved.length === 3) {
+            el.workspaceGrid.style.gridTemplateColumns = `${saved[0]}fr 8px ${saved[1]}fr 8px ${saved[2]}fr`;
+          }
+        } catch (_) {}
+
+        function attachDrag(resizerEl, side) {
+          resizerEl.addEventListener("mousedown", (e) => {
+            if (window.innerWidth <= 1080) return;
+            e.preventDefault();
+
+            const leftRect = el.leftPane.getBoundingClientRect();
+            const centerRect = el.centerPane.getBoundingClientRect();
+            const rightRect = el.rightPane.getBoundingClientRect();
+            const totalW = leftRect.width + centerRect.width + rightRect.width;
+            if (totalW <= 0) return;
+
+            const startX = e.clientX;
+            const startLeft = leftRect.width;
+            const startCenter = centerRect.width;
+            const startRight = rightRect.width;
+            const minPx = 190;
+
+            resizerEl.classList.add("active");
+            el.workspaceGrid.classList.add("resizing");
+
+            function onMove(ev) {
+              const dx = ev.clientX - startX;
+              let newLeft = startLeft;
+              let newCenter = startCenter;
+              let newRight = startRight;
+
+              if (side === "left") {
+                const maxLeft = startLeft + startCenter - minPx;
+                newLeft = Math.max(minPx, Math.min(maxLeft, startLeft + dx));
+                newCenter = startLeft + startCenter - newLeft;
+              } else {
+                const maxCenter = startCenter + startRight - minPx;
+                newCenter = Math.max(minPx, Math.min(maxCenter, startCenter + dx));
+                newRight = startCenter + startRight - newCenter;
+              }
+
+              const fL = +(newLeft / totalW).toFixed(4);
+              const fC = +(newCenter / totalW).toFixed(4);
+              const fR = +(newRight / totalW).toFixed(4);
+              el.workspaceGrid.style.gridTemplateColumns = `${fL}fr 8px ${fC}fr 8px ${fR}fr`;
+            }
+
+            function onUp() {
+              resizerEl.classList.remove("active");
+              el.workspaceGrid.classList.remove("resizing");
+              window.removeEventListener("mousemove", onMove);
+              window.removeEventListener("mouseup", onUp);
+
+              const lW = el.leftPane.getBoundingClientRect().width;
+              const cW = el.centerPane.getBoundingClientRect().width;
+              const rW = el.rightPane.getBoundingClientRect().width;
+              const sum = lW + cW + rW;
+              if (sum > 0) {
+                localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify([
+                  +(lW / sum).toFixed(4),
+                  +(cW / sum).toFixed(4),
+                  +(rW / sum).toFixed(4)
+                ]));
+              }
+            }
+
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("mouseup", onUp);
+          });
+        }
+
+        attachDrag(el.resizerLeft, "left");
+        attachDrag(el.resizerRight, "right");
+
+        el.resetLayoutBtn.addEventListener("click", () => {
+          localStorage.removeItem(LAYOUT_STORAGE_KEY);
+          el.workspaceGrid.style.gridTemplateColumns = "1.05fr 8px 1.35fr 8px 1.05fr";
+          setDetail("Reset Question, Code, and Evaluation pane widths to default.");
+        });
+      }
+
+      function getActiveQuestion() {
+        if (state.isCustomMode) {
+          return {
+            id: CUSTOM_QUESTION_TEMPLATE.id,
+            title: state.customTitle.trim() || CUSTOM_QUESTION_TEMPLATE.title,
+            difficulty: "Custom",
+            tags: ["Custom Prompt"],
+            description: state.customPrompt,
+            constraints: [],
+            examples: [],
+            starterCode: CUSTOM_QUESTION_TEMPLATE.starterCode
+          };
+        }
+        return state.questions[state.activeIndex] || state.questions[0];
+      }
+
+      function getStarterCode(question, lang) {
+        if (!question || !question.starterCode) return "";
+        return question.starterCode[lang] || question.starterCode.c || question.starterCode.cpp || "";
+      }
+
+      function getDraftKey(question, lang) {
+        return `${question.id}:${lang}`;
+      }
+
+      function syncLineNumbers() {
+        const lines = el.codeEditor.value.split("\n").length;
+        const count = Math.max(1, lines);
+        let out = "";
+        for (let i = 1; i <= count; i++) {
+          out += i + (i < count ? "\n" : "");
+        }
+        el.lineNumbers.textContent = out;
+        el.lineNumbers.scrollTop = el.codeEditor.scrollTop;
+      }
+
+      function renderProblemSelect() {
+        el.problemSelect.innerHTML = "";
+
+        // First option: Custom mode
+        const customOpt = document.createElement("option");
+        customOpt.value = "custom";
+        customOpt.textContent = "0. Custom (Paste / Write Your Own Question)";
+        if (state.isCustomMode) {
+          customOpt.selected = true;
+        }
+        el.problemSelect.appendChild(customOpt);
+
+        state.questions.forEach((q, idx) => {
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = `${idx + 1}. ${q.title} [${q.difficulty || "Systems"}]`;
+          if (!state.isCustomMode && idx === state.activeIndex) {
+            opt.selected = true;
+          }
+          el.problemSelect.appendChild(opt);
+        });
+
+        el.problemSelect.value = state.isCustomMode ? "custom" : String(state.activeIndex);
+        el.questionCounter.textContent = state.isCustomMode
+          ? "Custom Mode"
+          : `${state.activeIndex + 1} / ${state.questions.length}`;
+      }
+
+      function persistCustomQuestion() {
+        try {
+          localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify({
+            title: state.customTitle,
+            prompt: state.customPrompt
+          }));
+        } catch (_) {}
+      }
+
+      function renderProblemSpec() {
+        if (state.isCustomMode) {
+          el.leftPaneTitle.textContent = "Custom Question Input";
+          el.problemSpecBody.innerHTML = `
+            <div class="meta-row">
+              <span class="pill diff-medium">Custom Mode</span>
+              <span class="pill">Evaluated directly by Ollama</span>
+            </div>
+            <label class="custom-field-label" for="customTitleInput">Problem Title (Optional)</label>
+            <input id="customTitleInput" class="custom-input" type="text" placeholder="e.g., Lock-Free MPSC Queue or PCIe BAR Register Parser" value="${escapeHtml(state.customTitle)}" />
+            <label class="custom-field-label" for="customPromptTextarea">Paste or Write Your Question, Constraints &amp; Examples</label>
+            <textarea id="customPromptTextarea" class="custom-textarea" placeholder="Paste your interview question here (problem statement, function signature, constraints, edge cases, and expected behavior)...">${escapeHtml(state.customPrompt)}</textarea>
+          `;
+
+          const titleInput = document.getElementById("customTitleInput");
+          const promptTextarea = document.getElementById("customPromptTextarea");
+
+          titleInput.addEventListener("input", () => {
+            state.customTitle = titleInput.value;
+            persistCustomQuestion();
+          });
+
+          promptTextarea.addEventListener("input", () => {
+            state.customPrompt = promptTextarea.value;
+            persistCustomQuestion();
+          });
+          return;
+        }
+
+        el.leftPaneTitle.textContent = "Problem Specification";
+        const q = getActiveQuestion();
+        if (!q) {
+          el.problemSpecBody.innerHTML = `<p class="muted-note">No problem loaded.</p>`;
+          return;
+        }
+
+        const diffLower = String(q.difficulty || "medium").toLowerCase();
+        const diffClass = diffLower === "easy" ? "diff-easy" : (diffLower === "hard" ? "diff-hard" : "diff-medium");
+
+        const tagsHtml = (Array.isArray(q.tags) ? q.tags : [])
+          .map(t => `<span class="pill">${escapeHtml(t)}</span>`)
+          .join("");
+
+        const constraintsHtml = (Array.isArray(q.constraints) ? q.constraints : [])
+          .map(c => `<li>${escapeHtml(c)}</li>`)
+          .join("");
+
+        const examplesHtml = (Array.isArray(q.examples) ? q.examples : [])
+          .map((ex, i) => `
+            <div class="example-card">
+              <div><strong>Example ${i + 1} Input:</strong> ${escapeHtml(ex.input || "")}</div>
+              <div><strong>Output:</strong> ${escapeHtml(ex.output || "")}</div>
+            </div>
+          `)
+          .join("");
+
+        el.problemSpecBody.innerHTML = `
+          <h2 class="prob-title">${escapeHtml(q.title)}</h2>
+          <div class="meta-row">
+            <span class="pill ${diffClass}">${escapeHtml(q.difficulty || "Medium")}</span>
+            ${tagsHtml}
+          </div>
+          <p class="prob-desc">${escapeHtml(q.description || q.summary || "")}</p>
+          ${constraintsHtml ? `<div class="section-label">Constraints &amp; Systems Rules</div><ul class="constraints-list">${constraintsHtml}</ul>` : ""}
+          ${examplesHtml ? `<div class="section-label">Examples</div>${examplesHtml}` : ""}
+        `;
+      }
+
+      function loadEditorForActive() {
+        const q = getActiveQuestion();
+        if (!q) return;
+        const key = getDraftKey(q, state.language);
+        if (Object.prototype.hasOwnProperty.call(state.drafts, key)) {
+          el.codeEditor.value = state.drafts[key];
+        } else {
+          el.codeEditor.value = getStarterCode(q, state.language);
+        }
+        syncLineNumbers();
+      }
+
+      function selectCustomMode() {
+        state.isCustomMode = true;
+        renderProblemSelect();
+        renderProblemSpec();
+        loadEditorForActive();
+        setDetail("Switched to Custom Mode. Paste your question on the left and write your solution in the center.");
+      }
+
+      function selectQuestionIndex(idx) {
+        if (!state.questions.length) return;
+        state.isCustomMode = false;
+        const wrapped = ((idx % state.questions.length) + state.questions.length) % state.questions.length;
+        state.activeIndex = wrapped;
+        renderProblemSelect();
+        renderProblemSpec();
+        loadEditorForActive();
+      }
+
+      function pickRandomQuestion() {
+        if (state.questions.length === 0) return;
+        if (state.isCustomMode || state.questions.length === 1) {
+          selectQuestionIndex(0);
+          return;
+        }
+        let nextIdx = Math.floor(Math.random() * state.questions.length);
+        if (nextIdx === state.activeIndex) {
+          nextIdx = (nextIdx + 1) % state.questions.length;
+        }
+        selectQuestionIndex(nextIdx);
+      }
+
+      function validateAndNormalizeQuestions(raw) {
+        if (!Array.isArray(raw) || raw.length === 0) {
+          throw new Error("JSON root must be a non-empty array of questions.");
+        }
+        return raw.map((item, i) => {
+          if (!item || typeof item !== "object") {
+            throw new Error(`Question at index ${i} is invalid.`);
+          }
+          const title = String(item.title || `Problem ${i + 1}`).trim();
+          const cCode = item.starterCode && typeof item.starterCode.c === "string"
+            ? item.starterCode.c
+            : (typeof item.c_starter === "string" ? item.c_starter : "// C starter\n");
+          const cppCode = item.starterCode && typeof item.starterCode.cpp === "string"
+            ? item.starterCode.cpp
+            : (typeof item.cpp_starter === "string" ? item.cpp_starter : "// C++ starter\n");
+
+          return {
+            id: String(item.id || `q-${i + 1}`),
+            title,
+            difficulty: String(item.difficulty || "Medium"),
+            tags: Array.isArray(item.tags) ? item.tags.map(String) : [],
+            summary: String(item.summary || ""),
+            description: String(item.description || item.summary || ""),
+            constraints: Array.isArray(item.constraints) ? item.constraints.map(String) : [],
+            examples: Array.isArray(item.examples) ? item.examples : [],
+            starterCode: {
+              c: cCode,
+              cpp: cppCode
+            }
+          };
+        });
+      }
+
+      function applyLoadedQuestions(normalized, statusLabel, tone, detailText) {
+        const prevId = !state.isCustomMode && getActiveQuestion() ? getActiveQuestion().id : null;
+        state.questions = normalized;
+        const matchedIdx = prevId ? normalized.findIndex(q => q.id === prevId) : -1;
+        state.activeIndex = matchedIdx >= 0 ? matchedIdx : 0;
+        state.bankStatus = statusLabel;
+        state.bankTone = tone;
+        renderBankStatus();
+        renderProblemSelect();
+        if (!state.isCustomMode) {
+          renderProblemSpec();
+          loadEditorForActive();
+        }
+        setDetail(detailText);
+      }
+
+      async function fetchQuestionBankFromHttp() {
+        const isFileProtocol = window.location.protocol === "file:";
+        state.bankStatus = "Loading...";
+        state.bankTone = "warn";
+        renderBankStatus();
+
+        try {
+          const url = `./question_bank.json?t=${Date.now()}`;
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status} ${res.statusText}`);
+          }
+          const jsonData = await res.json();
+          const normalized = validateAndNormalizeQuestions(jsonData);
+          applyLoadedQuestions(
+            normalized,
+            "HTTP JSON",
+            "ok",
+            `Loaded ${normalized.length} questions from ./question_bank.json.`
+          );
+        } catch (err) {
+          if (isFileProtocol) {
+            applyLoadedQuestions(
+              FALLBACK_QUESTIONS.slice(),
+              "Fallback (file:// blocked)",
+              "warn",
+              "Opened via file:// — using built-in fallback bank. Use 'Load JSON' to import local question_bank.json or select '0. Custom'."
+            );
+          } else {
+            applyLoadedQuestions(
+              FALLBACK_QUESTIONS.slice(),
+              "Bank Fetch Error",
+              "err",
+              `Failed to fetch ./question_bank.json (${err.message}). Keeping built-in fallback bank.`
+            );
+          }
+        }
+      }
+
+      function handleLocalJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ""));
+            const normalized = validateAndNormalizeQuestions(parsed);
+            applyLoadedQuestions(
+              normalized,
+              `Local JSON (${file.name})`,
+              "ok",
+              `Loaded ${normalized.length} questions from ${file.name}.`
+            );
+          } catch (err) {
+            state.bankStatus = "Bank Fetch Error";
+            state.bankTone = "err";
+            renderBankStatus();
+            setDetail(`Invalid JSON file '${file.name}': ${err.message}`);
+          }
+        };
+        reader.onerror = () => {
+          state.bankStatus = "Bank Fetch Error";
+          state.bankTone = "err";
+          renderBankStatus();
+          setDetail(`Could not read file '${file.name}'.`);
+        };
+        reader.readAsText(file);
+      }
+
+      // Ollama integration
+      function prioritizeModels(installedNames) {
+        const uniqueInstalled = Array.from(new Set(installedNames.filter(Boolean)));
+        const prioritized = [];
+
+        for (const preferred of VRAM_4GB_PRIORITY) {
+          if (uniqueInstalled.includes(preferred)) {
+            prioritized.push(preferred);
+          }
+          for (const inst of uniqueInstalled) {
+            if (inst.startsWith(preferred + ":") && !prioritized.includes(inst)) {
+              prioritized.push(inst);
+            }
+          }
+        }
+
+        for (const inst of uniqueInstalled) {
+          if (!prioritized.includes(inst)) {
+            prioritized.push(inst);
+          }
+        }
+
+        return prioritized.length > 0 ? prioritized : VRAM_4GB_PRIORITY.slice();
+      }
+
+      function renderModelDropdown() {
+        const savedModel = localStorage.getItem(MODEL_STORAGE_KEY);
+        const current = state.selectedModel || savedModel || state.models[0];
+        el.modelSelect.innerHTML = "";
+
+        state.models.forEach((name, idx) => {
+          const opt = document.createElement("option");
+          opt.value = name;
+          const is4Gb = VRAM_4GB_PRIORITY.some(p => name === p || name.startsWith(p + ":"));
+          opt.textContent = is4Gb ? `${name} (4GB VRAM)` : name;
+          if (name === current || (!state.models.includes(current) && idx === 0)) {
+            opt.selected = true;
+          }
+          el.modelSelect.appendChild(opt);
+        });
+
+        state.selectedModel = el.modelSelect.value;
+        localStorage.setItem(MODEL_STORAGE_KEY, state.selectedModel);
+        renderEvalStatus();
+      }
+
+      async function checkOllamaAndRefreshModels() {
+        state.ollamaDisconnectedManually = false;
+        if (!state.evaluating) {
+          renderEvalStatus("Eval: Checking Ollama...", "warn");
+        }
+
+        for (const baseUrl of OLLAMA_ENDPOINTS) {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 3500);
+            const res = await fetch(`${baseUrl}/api/tags`, {
+              method: "GET",
+              signal: controller.signal
+            });
+            clearTimeout(timer);
+
+            if (!res.ok) {
+              continue;
+            }
+            const data = await res.json();
+            const rawModels = Array.isArray(data.models)
+              ? data.models.map(m => m.name || m.model).filter(Boolean)
+              : [];
+
+            state.ollamaBaseUrl = baseUrl;
+            state.ollamaOnline = true;
+            state.models = prioritizeModels(rawModels);
+            renderModelDropdown();
+            setDetail(`Connected to Ollama at ${baseUrl} (${rawModels.length} installed model(s) detected).`);
+            return true;
+          } catch (_) {
+            // Try next endpoint
+          }
+        }
+
+        state.ollamaOnline = false;
+        state.ollamaBaseUrl = null;
+        renderModelDropdown();
+        setDetail("Ollama unreachable on 127.0.0.1:11434 or localhost:11434. Start Ollama or click Retry Ollama.");
+        return false;
+      }
+
+      function disconnectOllama() {
+        if (state.evaluating) return;
+        state.ollamaOnline = false;
+        state.ollamaBaseUrl = null;
+        state.ollamaDisconnectedManually = true;
+        renderEvalStatus();
+        setDetail("Disconnected from Ollama. Click the Ollama status button or 'Retry Ollama' to reconnect.");
+      }
+
+      async function closeAndUnloadOllama() {
+        if (state.evaluating) return;
+        const targetBase = state.ollamaBaseUrl || OLLAMA_ENDPOINTS[0];
+        const model = el.modelSelect.value || state.selectedModel || VRAM_4GB_PRIORITY[0];
+
+        renderEvalStatus("Eval: Unloading VRAM...", "warn");
+        setDetail(`Requesting Ollama (${targetBase}) to unload ${model} from 4GB GPU VRAM...`);
+
+        let unloaded = false;
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 3000);
+          const res = await fetch(`${targetBase}/api/generate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model, keep_alive: 0 }),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            unloaded = true;
+          }
+        } catch (_) {}
+
+        state.ollamaOnline = false;
+        state.ollamaBaseUrl = null;
+        state.ollamaDisconnectedManually = true;
+        renderEvalStatus();
+
+        if (unloaded) {
+          setDetail(`Unloaded ${model} from GPU VRAM & disconnected UI. To kill the background daemon in cmd.exe: taskkill /IM "ollama.exe" /F /T`);
+        } else {
+          setDetail(`Disconnected UI. Note: Browsers cannot kill OS processes directly — run in cmd.exe: taskkill /IM "ollama.exe" /F /T`);
+        }
+      }
+
+      function computeDeterministicVerdict(rawEval) {
+        const clamp = (val, max) => {
+          const num = Number(val);
+          if (!Number.isFinite(num)) return 0;
+          return Math.max(0, Math.min(max, Math.round(num)));
+        };
+
+        const correctness = clamp(rawEval.correctness_score, 35);
+        const complexity = clamp(rawEval.complexity_score, 25);
+        const systems = clamp(rawEval.systems_efficiency_score, 20);
+        const quality = clamp(rawEval.code_quality_score, 20);
+
+        const total = correctness + complexity + systems + quality;
+
+        let verdict = "No Hire";
+        let verdictClass = "verdict-no-hire";
+        if (total >= 85) {
+          verdict = "Strong Hire";
+          verdictClass = "verdict-strong-hire";
+        } else if (total >= 70) {
+          verdict = "Hire";
+          verdictClass = "verdict-hire";
+        } else if (total >= 55) {
+          verdict = "Lean No Hire";
+          verdictClass = "verdict-lean-no-hire";
+        }
+
+        return {
+          correctness_score: correctness,
+          complexity_score: complexity,
+          systems_efficiency_score: systems,
+          code_quality_score: quality,
+          total_score: total,
+          verdict,
+          verdictClass,
+          time_complexity: String(rawEval.time_complexity || "Unknown"),
+          space_complexity: String(rawEval.space_complexity || "Unknown"),
+          summary: String(rawEval.summary || ""),
+          strengths: Array.isArray(rawEval.strengths) ? rawEval.strengths.map(String) : [],
+          improvements: Array.isArray(rawEval.improvements) ? rawEval.improvements.map(String) : []
+        };
+      }
+
+      function renderEvaluationResult(evalObj, modelUsed) {
+        el.evalModelTag.textContent = modelUsed;
+
+        const criteria = [
+          { name: "Correctness & UB Safety", score: evalObj.correctness_score, max: 35 },
+          { name: "Time & Space Complexity", score: evalObj.complexity_score, max: 25 },
+          { name: "Systems Efficiency (Zero-Alloc / Cache)", score: evalObj.systems_efficiency_score, max: 20 },
+          { name: "Code Quality & Clarity", score: evalObj.code_quality_score, max: 20 }
+        ];
+
+        const barsHtml = criteria.map(c => {
+          const pct = Math.round((c.score / c.max) * 100);
+          return `
+            <div class="criterion-item">
+              <div class="criterion-head">
+                <span class="criterion-name">${escapeHtml(c.name)}</span>
+                <span class="criterion-val">${c.score} / ${c.max}</span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${pct}%;"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        const strengthsHtml = evalObj.strengths.length
+          ? `<ul class="feedback-list">${evalObj.strengths.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`
+          : `<p class="muted-note">No specific strengths highlighted.</p>`;
+
+        const improvementsHtml = evalObj.improvements.length
+          ? `<ul class="feedback-list">${evalObj.improvements.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`
+          : `<p class="muted-note">No additional improvements noted.</p>`;
+
+        el.evalResultsBody.innerHTML = `
+          <div class="verdict-card">
+            <div class="verdict-top">
+              <span class="verdict-badge ${evalObj.verdictClass}">${escapeHtml(evalObj.verdict)}</span>
+              <span class="score-big">${evalObj.total_score} / 100</span>
+            </div>
+            ${evalObj.summary ? `<p class="verdict-summary">${escapeHtml(evalObj.summary)}</p>` : ""}
+          </div>
+
+          <div class="complexity-pills">
+            <span class="cx-pill">Time: ${escapeHtml(evalObj.time_complexity)}</span>
+            <span class="cx-pill">Space: ${escapeHtml(evalObj.space_complexity)}</span>
+          </div>
+
+          <div class="section-label">Rubric Breakdown</div>
+          ${barsHtml}
+
+          <div class="section-label">Strengths</div>
+          ${strengthsHtml}
+
+          <div class="section-label">Improvements</div>
+          ${improvementsHtml}
+        `;
+      }
+
+      async function evaluateCurrentCode() {
+        if (state.evaluating) return;
+
+        const q = getActiveQuestion();
+        const code = el.codeEditor.value;
+        const langLabel = state.language === "cpp" ? "C++" : "C";
+        const model = el.modelSelect.value || state.selectedModel || VRAM_4GB_PRIORITY[0];
+        state.selectedModel = model;
+        localStorage.setItem(MODEL_STORAGE_KEY, model);
+
+        if (state.isCustomMode && !state.customPrompt.trim()) {
+          setDetail("Custom Mode is active — paste or enter your question in the left pane before evaluating.");
+          const promptBox = document.getElementById("customPromptTextarea");
+          if (promptBox) promptBox.focus();
+          return;
+        }
+
+        if (!code.trim()) {
+          setDetail("Editor is empty. Write a C or C++ solution before evaluating.");
+          return;
+        }
+
+        if (!state.ollamaBaseUrl) {
+          const found = await checkOllamaAndRefreshModels();
+          if (!found) {
+            renderEvalStatus("Eval: Eval Failed", "err");
+            return;
+          }
+        }
+
+        state.evaluating = true;
+        el.evaluateBtn.disabled = true;
+        renderEvalStatus();
+        setDetail(`Evaluating ${q.title} (${langLabel}) with ${model} at ${state.ollamaBaseUrl}...`);
+
+        const jsonSchema = {
+          type: "object",
+          additionalProperties: false,
+          required: [
+            "correctness_score",
+            "complexity_score",
+            "systems_efficiency_score",
+            "code_quality_score",
+            "time_complexity",
+            "space_complexity",
+            "summary",
+            "strengths",
+            "improvements"
+          ],
+          properties: {
+            correctness_score: { type: "integer", minimum: 0, maximum: 35 },
+            complexity_score: { type: "integer", minimum: 0, maximum: 25 },
+            systems_efficiency_score: { type: "integer", minimum: 0, maximum: 20 },
+            code_quality_score: { type: "integer", minimum: 0, maximum: 20 },
+            time_complexity: { type: "string" },
+            space_complexity: { type: "string" },
+            summary: { type: "string" },
+            strengths: { type: "array", items: { type: "string" } },
+            improvements: { type: "array", items: { type: "string" } }
+          }
+        };
+
+        const systemPrompt = [
+          "You are a strict systems & embedded software engineering interviewer evaluating candidate code for Qualcomm and AMD roles.",
+          "Score strictly across four rubric categories:",
+          "1. correctness_score (0-35): Logic accuracy, edge/null/overflow handling, and avoiding C/C++ undefined behavior (invalid shifts like 1U << 32, out-of-bounds access, unaligned casts, data races).",
+          "2. complexity_score (0-25): Optimal time and auxiliary space complexity.",
+          "3. systems_efficiency_score (0-20): Zero unnecessary heap allocations, cache-friendliness, minimal copies, clean bit/pointer/index math.",
+          "4. code_quality_score (0-20): Clarity, guard clauses, const/type correctness, maintainability.",
+          "Heavily penalize TODO stubs, unimplemented placeholders, memory leaks, or undefined behavior.",
+          "Return ONLY JSON matching the provided schema."
+        ].join("\n");
+
+        const userPrompt = [
+          `Problem: ${q.title}`,
+          `Difficulty: ${q.difficulty || "Medium"}`,
+          `Description: ${q.description || q.summary || ""}`,
+          q.constraints && q.constraints.length ? `Constraints: ${q.constraints.join("; ")}` : "",
+          `Language: ${langLabel}`,
+          "Candidate Code:",
+          "```" + (state.language === "cpp" ? "cpp" : "c"),
+          code,
+          "```"
+        ].filter(Boolean).join("\n");
+
+        try {
+          const res = await fetch(`${state.ollamaBaseUrl}/api/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model,
+              stream: false,
+              format: jsonSchema,
+              options: {
+                temperature: 0,
+                num_ctx: 4096
+              },
+              messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: userPrompt }
+              ]
+            })
+          });
+
+          if (!res.ok) {
+            const errText = await res.text().catch(() => "");
+            throw new Error(`HTTP ${res.status}${errText ? ": " + errText.slice(0, 180) : ""}`);
+          }
+
+          const payload = await res.json();
+          const contentStr = payload && payload.message && typeof payload.message.content === "string"
+            ? payload.message.content
+            : "";
+
+          if (!contentStr) {
+            throw new Error("Empty response content from Ollama /api/chat.");
+          }
+
+          const parsedEval = JSON.parse(contentStr);
+          const deterministic = computeDeterministicVerdict(parsedEval);
+
+          state.ollamaOnline = true;
+          state.evaluating = false;
+          el.evaluateBtn.disabled = false;
+          renderEvalStatus();
+          renderEvaluationResult(deterministic, model);
+          setDetail(`Evaluated with ${model}: ${deterministic.verdict} (${deterministic.total_score}/100).`);
+        } catch (err) {
+          state.evaluating = false;
+          el.evaluateBtn.disabled = false;
+          renderEvalStatus("Eval: Eval Failed", "err");
+          el.evalModelTag.textContent = "Error";
+          el.evalResultsBody.innerHTML = `
+            <div class="verdict-card">
+              <div class="verdict-top">
+                <span class="verdict-badge verdict-no-hire">Eval Failed</span>
+              </div>
+              <p class="verdict-summary">${escapeHtml(err.message)}</p>
+            </div>
+            <p class="muted-note">Verify Ollama is running and model <strong>${escapeHtml(model)}</strong> is pulled (e.g. <code>ollama pull ${escapeHtml(model)}</code>).</p>
+          `;
+          setDetail(`Evaluation error (${model}): ${err.message}`);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      // Wire events
+      function bindEvents() {
+        el.problemSelect.addEventListener("change", (e) => {
+          if (e.target.value === "custom") {
+            selectCustomMode();
+          } else {
+            selectQuestionIndex(Number(e.target.value));
+          }
+        });
+
+        el.randomBtn.addEventListener("click", pickRandomQuestion);
+
+        el.syncBankBtn.addEventListener("click", fetchQuestionBankFromHttp);
+        el.retryBankBtn.addEventListener("click", fetchQuestionBankFromHttp);
+
+        el.loadJsonBtn.addEventListener("click", () => {
+          el.jsonFileInput.value = "";
+          el.jsonFileInput.click();
+        });
+
+        el.jsonFileInput.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            handleLocalJsonFile(file);
+          }
+        });
+
+        el.langSelect.addEventListener("change", (e) => {
+          state.language = e.target.value === "cpp" ? "cpp" : "c";
+          loadEditorForActive();
+        });
+
+        el.resetCodeBtn.addEventListener("click", () => {
+          const q = getActiveQuestion();
+          if (!q) return;
+          const starter = getStarterCode(q, state.language);
+          const key = getDraftKey(q, state.language);
+          state.drafts[key] = starter;
+          el.codeEditor.value = starter;
+          syncLineNumbers();
+          setDetail(`Restored ${state.language === "cpp" ? "C++" : "C"} starter code for "${q.title}".`);
+        });
+
+        el.codeEditor.addEventListener("input", () => {
+          const q = getActiveQuestion();
+          if (q) {
+            state.drafts[getDraftKey(q, state.language)] = el.codeEditor.value;
+          }
+          syncLineNumbers();
+        });
+
+        el.codeEditor.addEventListener("scroll", () => {
+          el.lineNumbers.scrollTop = el.codeEditor.scrollTop;
+        });
+
+        el.codeEditor.addEventListener("keydown", (e) => {
+          if (e.key === "Tab") {
+            e.preventDefault();
+            const start = el.codeEditor.selectionStart;
+            const end = el.codeEditor.selectionEnd;
+            const val = el.codeEditor.value;
+            const spaces = "    ";
+            el.codeEditor.value = val.slice(0, start) + spaces + val.slice(end);
+            el.codeEditor.selectionStart = el.codeEditor.selectionEnd = start + spaces.length;
+            const q = getActiveQuestion();
+            if (q) {
+              state.drafts[getDraftKey(q, state.language)] = el.codeEditor.value;
+            }
+            syncLineNumbers();
+          }
+        });
+
+        el.modelSelect.addEventListener("change", (e) => {
+          state.selectedModel = e.target.value;
+          localStorage.setItem(MODEL_STORAGE_KEY, state.selectedModel);
+          renderEvalStatus();
+        });
+
+        el.ollamaConnBtn.addEventListener("click", checkOllamaAndRefreshModels);
+        el.retryOllamaBtn.addEventListener("click", checkOllamaAndRefreshModels);
+        el.disconnectOllamaBtn.addEventListener("click", disconnectOllama);
+        el.closeOllamaBtn.addEventListener("click", closeAndUnloadOllama);
+
+        el.evaluateBtn.addEventListener("click", evaluateCurrentCode);
+
+        el.themeToggleBtn.addEventListener("click", () => {
+          const current = document.documentElement.getAttribute("data-theme");
+          applyTheme(current === "dark" ? "light" : "dark");
+        });
+      }
+
+      // Boot sequence
+      initTheme();
+      initPaneResizers();
+      bindEvents();
+      renderModelDropdown();
+      renderBankStatus();
+      renderEvalStatus();
+      renderProblemSelect();
+      renderProblemSpec();
+      loadEditorForActive();
+
+      fetchQuestionBankFromHttp();
+      checkOllamaAndRefreshModels();
+    })();
+  </script>
+</body>
+</html>
