@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>I2C Bus Arbitration Visualizer — 27" Light Mode</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --subpanel: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --scl: #0284c7;
+      --sda: #059669;
+      --accent: #d97706;
+      --accent-soft: #fef3c7;
+      --audio: #4f46e5;
+      --audio-soft: #eef2ff;
+      --lost: #dc2626;
+      --lost-soft: #fee2e2;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      padding: 18px 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      overflow-x: hidden;
+    }
+    .app {
+      width: 100%;
+      max-width: 1840px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      min-width: 0;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .meta {
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    svg#busSvg {
+      width: 100%;
+      height: 315px;
+      display: block;
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    canvas#laCanvas {
+      width: 100%;
+      height: 285px;
+      display: block;
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .notes-stack {
+      display: grid;
+      gap: 12px;
+    }
+    .note-box {
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid var(--scl);
+      border-radius: 8px;
+      padding: 11px 14px;
+      overflow-y: auto;
+    }
+    .note-box.bus-note {
+      height: 76px;
+    }
+    .note-box.intuition {
+      border-left-color: var(--accent);
+      background: #fffbeb;
+      height: 82px;
+    }
+    .note-box.narration-box {
+      border-left-color: var(--audio);
+      background: var(--audio-soft);
+      height: 158px;
+    }
+    .note-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .note-box.intuition .note-label { color: #92400e; }
+    .note-box.narration-box .note-label { color: #3730a3; }
+    .note-text {
+      line-height: 1.48;
+      color: var(--text);
+      font-size: 0.94rem;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .control-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--subpanel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .control-group select {
+      border: none;
+      background: transparent;
+      padding: 4px 2px;
+      font-size: 0.86rem;
+      max-width: 260px;
+    }
+    button, select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover, select:hover {
+      border-color: var(--scl);
+      background: var(--subpanel);
+    }
+    button.primary {
+      background: var(--scl);
+      color: #ffffff;
+      border-color: var(--scl);
+    }
+    button.primary:hover { filter: brightness(0.95); }
+    button.audio-toggle.active {
+      background: var(--audio);
+      color: #ffffff;
+      border-color: var(--audio);
+    }
+    .bit-strip {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      height: 64px;
+      align-items: stretch;
+    }
+    .bit-cell {
+      min-width: 52px;
+      flex: 1 0 52px;
+      padding: 5px 3px;
+      text-align: center;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--subpanel);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .bit-cell.arb-cell {
+      border-color: var(--lost);
+      background: var(--lost-soft);
+    }
+    .bit-cell.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+    }
+    .bit-cell .lbl {
+      color: var(--muted);
+      font-size: 0.66rem;
+      font-weight: 700;
+      line-height: 1.05;
+    }
+    .bit-cell .val {
+      font-weight: 800;
+      font-size: 0.74rem;
+      margin-top: 2px;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .inspector {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (max-width: 1100px) {
+      .inspector { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kv {
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 9px 12px;
+      height: 62px;
+      overflow: hidden;
+    }
+    .kv span { display: block; color: var(--muted); font-size: 0.74rem; font-weight: 600; }
+    .kv strong {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- TOP: STEPPER & AUDIO CONTROLS -->
+    <section class="card">
+      <div class="controls">
+        <button id="prevBtn">Prev</button>
+        <button id="nextBtn" class="primary">Next Step</button>
+        <button id="playBtn">Play</button>
+        <button id="resetBtn">Reset</button>
+        <button id="audioToggleBtn" class="audio-toggle" aria-pressed="false">Audio Explain: Off</button>
+        <button id="replayAudioBtn">Replay Audio</button>
+
+        <label class="control-group" for="voiceSelect">
+          <span>Voice</span>
+          <select id="voiceSelect">
+            <option value="">System Default</option>
+          </select>
+        </label>
+
+        <label class="control-group" for="rateSelect">
+          <span>Speed</span>
+          <select id="rateSelect">
+            <option value="0.85">0.85x (Slow)</option>
+            <option value="1" selected>1.0x (Normal)</option>
+            <option value="1.15">1.15x (Brisk)</option>
+            <option value="1.3">1.3x (Fast)</option>
+          </select>
+        </label>
+
+        <select id="presetSelect" aria-label="Bus Arbitration Scenario">
+          <option value="arbAddrA5">Collision at Bit A5: Master A (0x50) vs Master B (0x68)</option>
+          <option value="arbRwBit">Collision at R/W Bit: Master A Write (0) vs Master B Read (1) to 0x50</option>
+        </select>
+      </div>
+      <div class="bit-strip" id="bitStrip"></div>
+      <div class="inspector">
+        <div class="kv"><span>Active Symbol</span><strong id="infoSymbol">-</strong></div>
+        <div class="kv"><span>Master A vs Master B</span><strong id="infoWants">-</strong></div>
+        <div class="kv"><span>Actual Wire SDA</span><strong id="infoActualSda">-</strong></div>
+        <div class="kv"><span>Arbitration Status</span><strong id="infoArbStatus">-</strong></div>
+        <div class="kv"><span>Current SDA Driver</span><strong id="infoDriver">-</strong></div>
+      </div>
+    </section>
+
+    <!-- MIDDLE: SALEAE-STYLE LOGIC ANALYZER WAVEFORMS -->
+    <section class="card">
+      <div class="card-header">
+        <div class="title">Saleae-Style Logic Analyzer — Multi-Master Bus Arbitration Waveforms</div>
+        <div class="meta">Click any bit column to jump • Dashed line marks SCL rising sample edge • Red = Arbitration Loss Point</div>
+      </div>
+      <canvas id="laCanvas" width="1760" height="285"></canvas>
+    </section>
+
+    <!-- BOTTOM: BUS TOPOLOGY & INSTRUCTOR/INTUITION/NARRATION NOTES -->
+    <div class="bottom-grid">
+      <section class="card">
+        <div class="card-header">
+          <div class="title">Bus Topology — Dual Masters &amp; Open-Drain Wired-AND</div>
+          <div class="meta" id="busStatus">Idle — Pull-ups hold SCL &amp; SDA HIGH</div>
+        </div>
+        <svg id="busSvg" viewBox="0 0 960 275" preserveAspectRatio="xMidYMid meet" aria-label="I2C Multi-Master Bus Topology">
+          <line x1="50" y1="26" x2="910" y2="26" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 5" />
+          <text x="16" y="30" fill="#475569" font-size="12" font-weight="700">VCC</text>
+
+          <line x1="215" y1="74" x2="905" y2="74" stroke="#0284c7" stroke-width="3.5" />
+          <text x="175" y="78" fill="#0284c7" font-size="13" font-weight="800">SCL</text>
+
+          <line id="sdaRailSvg" x1="215" y1="126" x2="905" y2="126" stroke="#059669" stroke-width="3.5" />
+          <text x="175" y="130" fill="#059669" font-size="13" font-weight="800">SDA</text>
+
+          <!-- Pull-up resistors -->
+          <line x1="310" y1="26" x2="310" y2="74" stroke="#64748b" stroke-width="2" />
+          <rect x="303" y="40" width="14" height="22" rx="2" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+          <text x="323" y="55" fill="#475569" font-size="11" font-weight="600">Rp</text>
+
+          <line x1="375" y1="26" x2="375" y2="126" stroke="#64748b" stroke-width="2" />
+          <rect x="368" y="40" width="14" height="22" rx="2" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+          <text x="388" y="55" fill="#475569" font-size="11" font-weight="600">Rp</text>
+
+          <!-- Master A -->
+          <g id="masterANode">
+            <rect x="18" y="42" width="132" height="58" rx="9" fill="#ffffff" stroke="#0284c7" stroke-width="2.2" />
+            <text x="84" y="66" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="800">Master A</text>
+            <text id="masterABadge" x="84" y="85" text-anchor="middle" fill="#0284c7" font-size="10.5" font-weight="700">Wants: 0x50 Write</text>
+            <line x1="150" y1="74" x2="215" y2="74" stroke="#0284c7" stroke-width="2" />
+          </g>
+
+          <!-- Master B -->
+          <g id="masterBNode">
+            <rect x="18" y="110" width="132" height="58" rx="9" fill="#ffffff" stroke="#475569" stroke-width="2.2" />
+            <text x="84" y="134" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="800">Master B</text>
+            <text id="masterBBadge" x="84" y="153" text-anchor="middle" fill="#475569" font-size="10.5" font-weight="700">Wants: 0x68 Write</text>
+            <line x1="150" y1="126" x2="215" y2="126" stroke="#059669" stroke-width="2" />
+          </g>
+
+          <!-- Target 1: 0x50 -->
+          <g id="slave50" data-addr="0x50">
+            <rect x="520" y="176" width="180" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2" />
+            <text x="610" y="202" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="800">EEPROM (7-bit: 0x50)</text>
+            <text x="610" y="223" text-anchor="middle" fill="#475569" font-size="11.5">Binary: 1010000</text>
+            <line x1="570" y1="74" x2="570" y2="176" stroke="#0284c7" stroke-width="2" />
+            <line x1="650" y1="126" x2="650" y2="176" stroke="#059669" stroke-width="2" />
+          </g>
+
+          <!-- Target 2: 0x68 -->
+          <g id="slave68" data-addr="0x68">
+            <rect x="725" y="176" width="180" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2" />
+            <text x="815" y="202" text-anchor="middle" fill="#0f172a" font-size="12.5" font-weight="800">RTC Clock (7-bit: 0x68)</text>
+            <text x="815" y="223" text-anchor="middle" fill="#475569" font-size="11.5">Binary: 1101000</text>
+            <line x1="775" y1="74" x2="775" y2="176" stroke="#0284c7" stroke-width="2" />
+            <line x1="855" y1="126" x2="855" y2="176" stroke="#059669" stroke-width="2" />
+          </g>
+        </svg>
+      </section>
+
+      <section class="card notes-stack">
+        <div class="card-header" style="margin-bottom: 0;">
+          <div class="title">Instructor, Intuition &amp; Audio Script</div>
+          <div class="meta" id="stepCounter">Step 1</div>
+        </div>
+        <div class="note-box bus-note">
+          <div class="note-label">What Happens on the Bus</div>
+          <div class="note-text" id="whatHappens"></div>
+        </div>
+        <div class="note-box intuition">
+          <div class="note-label">Intuition Builder (Why Wired-AND Wins &amp; Saleae Clue)</div>
+          <div class="note-text" id="intuitionNote"></div>
+        </div>
+        <div class="note-box narration-box">
+          <div class="note-label">Spoken Narration Script</div>
+          <div class="note-text" id="narrationPreview"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    function buildArbitrationSteps(mode) {
+      const collideAtRw = mode === "arbRwBit";
+      // Master A: 0x50 (1010000b) Write (0) -> data 0xA5
+      // Master B (addr mode): 0x68 (1101000b) Write (0) -> differs at bit A5 (A:0 vs B:1)
+      // Master B (r/w mode): 0x50 (1010000b) Read (1) -> matches A6..A0, differs at R/W (A:0 vs B:1)
+      const addrA = 0x50;
+      const addrB = collideAtRw ? 0x50 : 0x68;
+      const rwA = 0;
+      const rwB = collideAtRw ? 1 : 0;
+      const dataA = 0xa5;
+
+      const steps = [];
+      const spans = [];
+
+      function pushStep(obj) {
+        steps.push(obj);
+        return steps.length - 1;
+      }
+
+      const summaryNarration = collideAtRw
+        ? "Summary before we begin: two masters—Master A and Master B—start at the same time targeting address hex 50, but Master A wants a Write while Master B wants a Read. Because I2C uses open-drain lines where pulling low beats releasing high, whichever master sends a zero first wins arbitration. Watch how both masters agree on the seven address bits, then collide on the read-write bit where Master A's zero overrides Master B's one."
+        : "Summary before we begin: two masters—Master A targeting address hex 50 and Master B targeting address hex 68—begin a transaction at the same moment. Because I2C is open-drain—pulling low wins over releasing high—both masters can drive the bus together until one sends a zero while the other tries to send a one. Let's step through bit by bit to see where Master B loses arbitration and backs off cleanly without corrupting Master A's frame.";
+
+      // 0: Simultaneous START
+      const sIdx = pushStep({
+        name: "START",
+        wants: "A: S | B: S",
+        actualSda: "1 -> 0 (LOW)",
+        arbStatus: "Tied (Both Start)",
+        driver: "Master A & Master B (both pull LOW)",
+        isArbLoss: false,
+        winner: "Tied",
+        what: "Both Master A and Master B pull SDA HIGH -> LOW while SCL is HIGH at the same time.",
+        intuition: "Multi-master arbitration starts when two masters begin a transfer concurrently on an idle bus.",
+        narration: `${summaryNarration} First, both Master A and Master B pull data low while clock is high to start a transaction at the same moment.`
+      });
+      spans.push({ start: sIdx, end: sIdx, label: "S (A+B)", fill: "#e0f2fe", stroke: "#0284c7", text: "#0369a1" });
+
+      // 1..7: 7-bit address bits A6..A0
+      const addrStart = steps.length;
+      let lostYet = false;
+
+      for (let i = 6; i >= 0; i--) {
+        const bitA = (addrA >> i) & 1;
+        const bitB = lostYet ? bitA : ((addrB >> i) & 1);
+        const mismatchNow = !lostYet && (bitA !== bitB);
+
+        let actualBit, driverDesc, arbLabel, whatText, intuitionText, narrText;
+
+        if (mismatchNow) {
+          lostYet = true;
+          actualBit = 0; // 0 beats 1 on open-drain bus
+          driverDesc = "Master A (0 beats B's 1)";
+          arbLabel = "B Loses Here!";
+          whatText = `Bit A${i}: Master A wants ${bitA}, Master B wants ${bitB}. Actual SDA = 0. Master B sees 0 instead of its 1 and loses arbitration!`;
+          intuitionText = "Because I2C is open-drain, a '0' pulls SDA to ground while a '1' only releases the line. Master B samples '0' when it expected '1'—proving another master is driving '0'—so Master B stops driving SDA.";
+          narrText = `Here is the key moment on address bit A${i}, sent big-endian, most significant bit first. Master A pulls data low for zero, while Master B tries to let data stay high for one. Because pulling low overrides releasing high on an open-drain bus, data goes low—and Master B immediately notices that the bus does not match the one it tried to send. Master B loses arbitration right here and steps back!`;
+        } else if (!lostYet) {
+          actualBit = bitA;
+          driverDesc = bitA === 0 ? "Master A & B (pull LOW)" : "Pull-up Rp (both release HIGH)";
+          arbLabel = "Tied (Bits Match)";
+          whatText = `Bit A${i}: Both Master A and Master B send ${bitA} (MSB-first / big-endian). No conflict yet.`;
+          intuitionText = "As long as competing masters output the exact same bit, neither can tell another master is there.";
+          narrText = i === 6
+            ? `Starting the seven-bit address big-endian at bit A6: both masters output ${bitA}, so they remain tied.`
+            : `Address bit A${i} in big-endian order: both masters send ${bitA}, so neither knows the other is there yet.`;
+        } else {
+          actualBit = bitA;
+          driverDesc = bitA === 0 ? "Master A only (B backed off)" : "Pull-up Rp (A released, B off)";
+          arbLabel = "Master A Won";
+          whatText = `Bit A${i}: Master B has already yielded; Master A drives ${bitA} cleanly (MSB-first).`;
+          intuitionText = "Once Master B loses arbitration, it stops interfering with SDA so Master A's remaining address and data bits stay completely intact.";
+          narrText = `Address bit A${i} in big-endian order: Master B has already backed off, so Master A sends ${bitA} without interference.`;
+        }
+
+        pushStep({
+          name: `A${i}(${actualBit})`,
+          wants: `A:${bitA} | B:${bitB}`,
+          actualSda: `${actualBit}`,
+          arbStatus: arbLabel,
+          driver: driverDesc,
+          isArbLoss: mismatchNow,
+          winner: lostYet ? "Master A" : "Tied",
+          what: whatText,
+          intuition: intuitionText,
+          narration: narrText
+        });
+      }
+      spans.push({
+        start: addrStart,
+        end: steps.length - 1,
+        label: collideAtRw
+          ? "Addr 7b: 0x50 (A & B Match)"
+          : "Addr 7b: A=0x50 vs B=0x68 (Arbitration at A5)",
+        fill: "#ede9fe",
+        stroke: "#6d28d9",
+        text: "#4c1d95"
+      });
+
+      // 8: R/W bit
+      const rwMismatchNow = !lostYet && (rwA !== rwB);
+      if (rwMismatchNow) lostYet = true;
+      const actualRw = rwA;
+
+      const rwIdx = pushStep({
+        name: "W(0)",
+        wants: `A:${rwA}(W) | B:${rwB}(${rwB ? "R" : "W"})`,
+        actualSda: `${actualRw}`,
+        arbStatus: rwMismatchNow ? "B Loses at R/W!" : "Master A Won",
+        driver: rwMismatchNow ? "Master A (0 beats B's 1)" : "Master A only (B backed off)",
+        isArbLoss: rwMismatchNow,
+        winner: "Master A",
+        what: rwMismatchNow
+          ? "R/W bit: Master A sends Write (0), Master B tries Read (1). Actual SDA = 0 -> Master B loses arbitration on the R/W bit!"
+          : "R/W bit = 0 (Write) driven by winning Master A (wire byte 0xA0).",
+        intuition: rwMismatchNow
+          ? "Two masters can even tie across all 7 address bits and still resolve arbitration on the 8th bit (R/W): Write (0) beats Read (1)!"
+          : "Winning Master A sets the direction bit to 0 (Write) for wire byte 0xA0.",
+        narration: rwMismatchNow
+          ? "Both masters matched on all seven address bits, so arbitration comes down to the read-write bit! Master A pulls data low for Write while Master B tries to release high for Read. Zero beats one, so Master B loses arbitration right on the direction bit."
+          : "Next is the read-write bit set to zero for Write by the winning Master A, forming wire byte hex A0."
+      });
+      spans.push({ start: rwIdx, end: rwIdx, label: "W (0)", fill: "#e0e7ff", stroke: "#4338ca", text: "#312e81" });
+
+      // 9: Address ACK (0) from EEPROM 0x50
+      const ackIdx = pushStep({
+        name: "ACK",
+        wants: "Slave 0x50 -> 0",
+        actualSda: "0 (LOW)",
+        arbStatus: "Master A Selected 0x50",
+        driver: "EEPROM 0x50 (pulls SDA LOW)",
+        isArbLoss: false,
+        winner: "Master A",
+        what: "9th clock (Address ACK): EEPROM at 0x50 pulls SDA LOW to acknowledge Master A's write request.",
+        intuition: "Address ACK confirms the target slave received the address; arbitration has already been settled.",
+        narration: "On the ninth clock pulse, the EEPROM at hex 50 pulls data low to acknowledge Master A."
+      });
+      spans.push({ start: ackIdx, end: ackIdx, label: "ACK", fill: "#d1fae5", stroke: "#059669", text: "#065f46" });
+
+      // 10..17: Payload byte 0xA5 from winning Master A
+      const dataStart = steps.length;
+      for (let i = 7; i >= 0; i--) {
+        const bit = (dataA >> i) & 1;
+        pushStep({
+          name: `D${i}(${bit})`,
+          wants: `A:${bit} (B idle)`,
+          actualSda: `${bit}`,
+          arbStatus: "Master A Transmitting",
+          driver: bit === 0 ? "Master A (pulls LOW)" : "Pull-up Rp (released HIGH)",
+          isArbLoss: false,
+          winner: "Master A",
+          what: `Winning Master A sends data byte 0xA5 (10100101b): bit D${i} = ${bit} (MSB-first / big-endian).`,
+          intuition: "Because Master B backed off cleanly, Master A's payload byte shifts out MSB-first with zero corruption.",
+          narration: i === 7
+            ? `Now winning Master A clocks out data byte hex A5 in big-endian order, starting with bit seven: ${bit}.`
+            : i === 0
+              ? `Completing hex A5 at bit zero in big-endian order: ${bit}.`
+              : `Data bit ${i} of hex A5, big-endian: ${bit}.`
+        });
+      }
+      spans.push({
+        start: dataStart,
+        end: steps.length - 1,
+        label: "Data: 0xA5 (Master A)",
+        fill: "#f1f5f9",
+        stroke: "#334155",
+        text: "#0f172a"
+      });
+
+      // 18: Data ACK (0)
+      const dAckIdx = pushStep({
+        name: "ACK",
+        wants: "Slave 0x50 -> 0",
+        actualSda: "0 (LOW)",
+        arbStatus: "Byte 0xA5 ACKed",
+        driver: "EEPROM 0x50 (pulls SDA LOW)",
+        isArbLoss: false,
+        winner: "Master A",
+        what: "9th clock (Data ACK): EEPROM pulls SDA LOW to confirm receipt of byte 0xA5.",
+        intuition: "Different from the earlier Address ACK (which verified device address), this Data ACK confirms payload byte 0xA5 was received.",
+        narration: "On the ninth clock of the data byte, the EEPROM pulls data low for a data ACK, confirming byte hex A5 arrived safely."
+      });
+      spans.push({ start: dAckIdx, end: dAckIdx, label: "ACK", fill: "#d1fae5", stroke: "#059669", text: "#065f46" });
+
+      // 19: STOP (P)
+      const pIdx = pushStep({
+        name: "STOP",
+        wants: "A: P (B waiting)",
+        actualSda: "0 -> 1 (HIGH)",
+        arbStatus: "Bus Released",
+        driver: "Master A (releases SDA HIGH)",
+        isArbLoss: false,
+        winner: "Master A",
+        what: "STOP: Winning Master A lets SDA rise LOW -> HIGH while SCL is HIGH, releasing the bus so Master B can retry later.",
+        intuition: "Arbitration on I2C wastes zero clock cycles and never damages a frame: the loser simply backs off and waits until the bus returns to idle after STOP.",
+        narration: "Finally, Master A sends a Stop condition by letting data rise high while clock is high, releasing the bus. To summarize I2C bus arbitration: open-drain wiring means pulling low beats releasing high, so when two masters transmit at once, the first one to send a zero wins that bit while the other backs off without corrupting the winning frame."
+      });
+      spans.push({ start: pIdx, end: pIdx, label: "P", fill: "#e0f2fe", stroke: "#0284c7", text: "#0369a1" });
+
+      return { steps, spans, collideAtRw };
+    }
+
+    let mode = "arbAddrA5";
+    let state = buildArbitrationSteps(mode);
+    let activeStep = 0;
+    let timer = null;
+    let advanceTimer = null;
+    let speechSeq = 0;
+    let audioEnabled = false;
+    let voicesList = [];
+    let userPickedVoice = false;
+
+    const canvas = document.getElementById("laCanvas");
+    const ctx = canvas.getContext("2d");
+    const bitStrip = document.getElementById("bitStrip");
+    const audioToggleBtn = document.getElementById("audioToggleBtn");
+    const playBtn = document.getElementById("playBtn");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const rateSelect = document.getElementById("rateSelect");
+
+    function findPreferredUkFemaleVoice(voices) {
+      if (!voices || !voices.length) return null;
+      const exact = voices.find((v) => /google\s+uk\s+english\s+female/i.test(v.name));
+      if (exact) return exact;
+      const ukFemale = voices.find(
+        (v) => (v.lang.toLowerCase() === "en-gb" || /uk|british/i.test(v.name)) && /female/i.test(v.name)
+      );
+      if (ukFemale) return ukFemale;
+      const googleUk = voices.find((v) => /google/i.test(v.name) && v.lang.toLowerCase() === "en-gb");
+      if (googleUk) return googleUk;
+      return voices.find((v) => v.lang.toLowerCase().startsWith("en-gb")) || null;
+    }
+
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const available = window.speechSynthesis.getVoices();
+      if (!available.length) return;
+
+      const prevUri = voiceSelect.value;
+      voicesList = available;
+      voiceSelect.innerHTML = `<option value="">System Default</option>`;
+
+      const sorted = [...available].sort((a, b) => {
+        const aEn = a.lang.toLowerCase().startsWith("en") ? 0 : 1;
+        const bEn = b.lang.toLowerCase().startsWith("en") ? 0 : 1;
+        if (aEn !== bEn) return aEn - bEn;
+        return a.name.localeCompare(b.name);
+      });
+
+      sorted.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+
+      if (userPickedVoice && prevUri && sorted.some((v) => v.voiceURI === prevUri)) {
+        voiceSelect.value = prevUri;
+      } else {
+        const preferred = findPreferredUkFemaleVoice(sorted);
+        if (preferred) {
+          voiceSelect.value = preferred.voiceURI;
+        }
+      }
+    }
+
+    if ("speechSynthesis" in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function getSelectedVoice() {
+      if (!voicesList.length) return null;
+      if (voiceSelect.value) {
+        return voicesList.find((v) => v.voiceURI === voiceSelect.value) || null;
+      }
+      return findPreferredUkFemaleVoice(voicesList);
+    }
+
+    function getSpeechRate() {
+      const parsed = parseFloat(rateSelect.value);
+      return Number.isFinite(parsed) ? parsed : 1.0;
+    }
+
+    function clearPlaybackTimers() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      if (advanceTimer) {
+        clearTimeout(advanceTimer);
+        advanceTimer = null;
+      }
+    }
+
+    function stopAutoPlay() {
+      clearPlaybackTimers();
+      playBtn.textContent = "Play";
+    }
+
+    function speakCurrentStep(onComplete = null) {
+      if (advanceTimer) {
+        clearTimeout(advanceTimer);
+        advanceTimer = null;
+      }
+      const rate = getSpeechRate();
+
+      if (!("speechSynthesis" in window)) {
+        if (onComplete) advanceTimer = setTimeout(onComplete, Math.round(2400 / rate));
+        return;
+      }
+
+      const seq = ++speechSeq;
+      window.speechSynthesis.cancel();
+
+      if (!audioEnabled) {
+        if (onComplete) advanceTimer = setTimeout(onComplete, Math.round(1600 / rate));
+        return;
+      }
+
+      const cur = state.steps[activeStep];
+      const utter = new SpeechSynthesisUtterance(cur.narration);
+      const chosenVoice = getSelectedVoice();
+      if (chosenVoice) {
+        utter.voice = chosenVoice;
+        utter.lang = chosenVoice.lang;
+      } else {
+        utter.lang = "en-GB";
+      }
+      utter.rate = rate;
+      utter.pitch = 1.0;
+
+      let finished = false;
+      const done = () => {
+        if (finished || seq !== speechSeq) return;
+        finished = true;
+        if (advanceTimer) {
+          clearTimeout(advanceTimer);
+          advanceTimer = null;
+        }
+        if (onComplete) onComplete();
+      };
+
+      utter.onend = done;
+      utter.onerror = done;
+
+      const wordCount = cur.narration.trim().split(/\s+/).length;
+      const estimatedMs = Math.max(2200, Math.round(((wordCount * 380) + 700) / rate));
+      if (onComplete) {
+        advanceTimer = setTimeout(done, estimatedMs);
+      }
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function drawChamferedCapsule(ctx, x0, x1, yTop, h, fill, stroke, text, textColor, isActive) {
+      const w = x1 - x0;
+      const bevel = Math.min(9, w * 0.18, h * 0.45);
+      const yMid = yTop + h * 0.5;
+      const yBot = yTop + h;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x0 + bevel, yTop);
+      ctx.lineTo(x1 - bevel, yTop);
+      ctx.lineTo(x1, yMid);
+      ctx.lineTo(x1 - bevel, yBot);
+      ctx.lineTo(x0 + bevel, yBot);
+      ctx.lineTo(x0, yMid);
+      ctx.closePath();
+
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = isActive ? 2.4 : 1.4;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+
+      ctx.clip();
+      ctx.fillStyle = textColor;
+      ctx.font = "bold 11.5px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (w > 24) {
+        ctx.fillText(text, (x0 + x1) * 0.5, yMid + 0.5);
+      }
+      ctx.restore();
+    }
+
+    function drawSaleaeFrameBars(ctx, steps, spans, activeStep, padLeft, slotW) {
+      const barTop = 10;
+      const barH = 26;
+      const barMid = barTop + barH * 0.5;
+
+      ctx.save();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, barMid);
+      ctx.lineTo(padLeft + steps.length * slotW, barMid);
+      ctx.stroke();
+      ctx.restore();
+
+      spans.forEach((sp) => {
+        const x0 = padLeft + sp.start * slotW + 2;
+        const x1 = padLeft + (sp.end + 1) * slotW - 2;
+        const isActive = activeStep >= sp.start && activeStep <= sp.end;
+        const strokeColor = isActive ? "#d97706" : sp.stroke;
+        const fillColor = isActive ? "#fef3c7" : sp.fill;
+        drawChamferedCapsule(ctx, x0, x1, barTop, barH, fillColor, strokeColor, sp.label, sp.text, isActive);
+      });
+    }
+
+    function getStepWaveArrays(s) {
+      if (s.name === "START") return { scl: [1, 1], sda: [1, 0] };
+      if (s.name === "STOP") return { scl: [1, 1], sda: [0, 1] };
+      const val = s.actualSda.startsWith("0") ? 0 : 1;
+      return { scl: [0, 1], sda: [val, val] };
+    }
+
+    function render(shouldSpeak = false) {
+      const { steps, spans, collideAtRw } = state;
+      const cur = steps[activeStep];
+
+      document.getElementById("masterABadge").textContent = "Wants: 0x50 Write (Winner)";
+      document.getElementById("masterBBadge").textContent = collideAtRw
+        ? "Wants: 0x50 Read (Backs off)"
+        : "Wants: 0x68 Write (Backs off)";
+
+      const aWon = cur.winner === "Master A";
+      const bLost = cur.winner === "Master A" && activeStep >= 1;
+      document.querySelector("#masterANode rect").setAttribute("stroke", aWon ? "#059669" : "#0284c7");
+      document.querySelector("#masterANode rect").setAttribute("fill", aWon ? "#ecfdf5" : "#ffffff");
+      document.querySelector("#masterBNode rect").setAttribute("stroke", bLost ? "#dc2626" : "#475569");
+      document.querySelector("#masterBNode rect").setAttribute("fill", bLost ? "#fef2f2" : "#ffffff");
+
+      document.querySelectorAll("#busSvg [data-addr]").forEach((g) => {
+        const is50 = g.dataset.addr === "0x50" && activeStep >= 9;
+        g.querySelector("rect").setAttribute("stroke", is50 ? "#059669" : "#94a3b8");
+        g.querySelector("rect").setAttribute("fill", is50 ? "#ecfdf5" : "#ffffff");
+      });
+
+      document.getElementById("busStatus").textContent = `${cur.name} — ${cur.arbStatus}`;
+      document.getElementById("stepCounter").textContent = `Step ${activeStep + 1} of ${steps.length}`;
+      document.getElementById("whatHappens").textContent = cur.what;
+      document.getElementById("intuitionNote").textContent = cur.intuition;
+      document.getElementById("narrationPreview").textContent = cur.narration;
+
+      bitStrip.innerHTML = "";
+      steps.forEach((s, idx) => {
+        const cell = document.createElement("div");
+        cell.className =
+          "bit-cell" +
+          (s.isArbLoss ? " arb-cell" : "") +
+          (idx === activeStep ? " active" : "");
+        cell.innerHTML = `<div class="lbl">#${idx + 1}</div><div class="val">${s.name}</div>`;
+        cell.onclick = () => {
+          stopAutoPlay();
+          activeStep = idx;
+          render(true);
+        };
+        bitStrip.appendChild(cell);
+      });
+
+      document.getElementById("infoSymbol").textContent = cur.name;
+      document.getElementById("infoWants").textContent = cur.wants;
+      document.getElementById("infoActualSda").textContent = cur.actualSda;
+      document.getElementById("infoArbStatus").textContent = cur.arbStatus;
+      document.getElementById("infoDriver").textContent = cur.driver;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const padLeft = 74;
+      const slotW = (canvas.width - padLeft - 20) / steps.length;
+      const sclHighY = 96, sclLowY = 140;
+      const sdaHighY = 188, sdaLowY = 232;
+
+      drawSaleaeFrameBars(ctx, steps, spans, activeStep, padLeft, slotW);
+
+      ctx.fillStyle = "#0284c7";
+      ctx.font = "bold 14px monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("SCL", 18, 123);
+
+      ctx.fillStyle = "#059669";
+      ctx.fillText("SDA", 18, 215);
+
+      steps.forEach((s, i) => {
+        const x0 = padLeft + i * slotW;
+        const xMid = x0 + slotW * 0.5;
+        const x1 = x0 + slotW;
+        const wave = getStepWaveArrays(s);
+
+        if (i === activeStep) {
+          ctx.fillStyle = s.isArbLoss ? "rgba(220, 38, 38, 0.16)" : "rgba(217, 119, 6, 0.14)";
+          ctx.fillRect(x0, 44, slotW, 206);
+        }
+
+        const isAckStep = s.name === "ACK";
+        ctx.fillStyle = s.isArbLoss
+          ? "#fee2e2"
+          : isAckStep
+            ? "#d1fae5"
+            : (i === activeStep ? "#fef3c7" : "#e2e8f0");
+        ctx.fillRect(x0 + 2, 46, slotW - 4, 18);
+        ctx.strokeStyle = s.isArbLoss ? "#dc2626" : (i === activeStep ? "#d97706" : "#cbd5e1");
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 2, 46, slotW - 4, 18);
+
+        ctx.fillStyle = s.isArbLoss ? "#b91c1c" : isAckStep ? "#047857" : "#0f172a";
+        ctx.font = "bold 9.5px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(s.name, xMid, 59);
+
+        if (wave.scl[0] === 0 && wave.scl[1] === 1) {
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = "#cbd5e1";
+          ctx.beginPath();
+          ctx.moveTo(xMid, 72);
+          ctx.lineTo(xMid, 246);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x0, wave.scl[0] ? sclHighY : sclLowY);
+        ctx.lineTo(xMid, wave.scl[0] ? sclHighY : sclLowY);
+        ctx.lineTo(xMid, wave.scl[1] ? sclHighY : sclLowY);
+        ctx.lineTo(x1, wave.scl[1] ? sclHighY : sclLowY);
+        ctx.stroke();
+
+        ctx.strokeStyle = s.isArbLoss ? "#dc2626" : "#059669";
+        ctx.beginPath();
+        ctx.moveTo(x0, wave.sda[0] ? sdaHighY : sdaLowY);
+        ctx.lineTo(xMid, wave.sda[0] ? sdaHighY : sdaLowY);
+        ctx.lineTo(xMid, wave.sda[1] ? sdaHighY : sdaLowY);
+        ctx.lineTo(x1, wave.sda[1] ? sdaHighY : sdaLowY);
+        ctx.stroke();
+      });
+
+      if (shouldSpeak) speakCurrentStep();
+    }
+
+    canvas.onclick = (e) => {
+      stopAutoPlay();
+      const rect = canvas.getBoundingClientRect();
+      const clickX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const padLeft = 74;
+      const slotW = (canvas.width - padLeft - 20) / state.steps.length;
+      const idx = Math.floor((clickX - padLeft) / slotW);
+      if (idx >= 0 && idx < state.steps.length) {
+        activeStep = idx;
+        render(true);
+      }
+    };
+
+    document.getElementById("prevBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = Math.max(0, activeStep - 1);
+      render(true);
+    };
+    document.getElementById("nextBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = Math.min(state.steps.length - 1, activeStep + 1);
+      render(true);
+    };
+    document.getElementById("resetBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = 0;
+      speechSeq++;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      render(false);
+    };
+    audioToggleBtn.onclick = () => {
+      audioEnabled = !audioEnabled;
+      audioToggleBtn.classList.toggle("active", audioEnabled);
+      audioToggleBtn.setAttribute("aria-pressed", String(audioEnabled));
+      audioToggleBtn.textContent = audioEnabled ? "Audio Explain: On" : "Audio Explain: Off";
+      if (audioEnabled) speakCurrentStep();
+      else {
+        speechSeq++;
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      }
+    };
+    document.getElementById("replayAudioBtn").onclick = () => {
+      audioEnabled = true;
+      audioToggleBtn.classList.add("active");
+      audioToggleBtn.setAttribute("aria-pressed", "true");
+      audioToggleBtn.textContent = "Audio Explain: On";
+      speakCurrentStep();
+    };
+    voiceSelect.onchange = () => {
+      userPickedVoice = true;
+      if (audioEnabled) speakCurrentStep();
+    };
+    rateSelect.onchange = () => {
+      if (audioEnabled) speakCurrentStep();
+    };
+    playBtn.onclick = () => {
+      if (playBtn.textContent === "Pause") {
+        stopAutoPlay();
+        speechSeq++;
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      } else {
+        playBtn.textContent = "Pause";
+        const runAutoStep = () => {
+          if (playBtn.textContent !== "Pause") return;
+          render(false);
+          speakCurrentStep(() => {
+            if (playBtn.textContent !== "Pause") return;
+            activeStep = activeStep < state.steps.length - 1 ? activeStep + 1 : 0;
+            runAutoStep();
+          });
+        };
+        runAutoStep();
+      }
+    };
+    document.getElementById("presetSelect").onchange = (e) => {
+      stopAutoPlay();
+      mode = e.target.value;
+      state = buildArbitrationSteps(mode);
+      activeStep = 0;
+      render(true);
+    };
+
+    render(false);
+  </script>
+</body>
+</html>

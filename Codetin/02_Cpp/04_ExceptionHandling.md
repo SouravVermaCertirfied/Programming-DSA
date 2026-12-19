@@ -48,6 +48,7 @@ Sometimes you don't know exactly what might go wrong. You can use the "ellipsis"
 > **Note:** This is a "safety valve." Use it sparingly, as it’s usually better to know exactly what failed.
 
 <details><summary>Code here</summary>
+
 ```cpp
 catch (...) {
     std::cout << "An unknown error occurred!";

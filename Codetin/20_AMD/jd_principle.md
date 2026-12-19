@@ -70,3 +70,11 @@ You should be comfortable working in a fast-paced environment involving new sili
 **ACADEMIC CREDENTIALS**
 
 Bachelor's or Master's in Electrical Engineering, Computer Engineering, Computer Science, or a closely related field.
+
+
+---
+
+https://careers.amd.com/careers-home/jobs/94423?lang=en-us
+
+---
+

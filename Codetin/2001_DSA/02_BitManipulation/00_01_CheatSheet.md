@@ -35,6 +35,8 @@ bool isPowerOf2(int n) {
 n = n & (n - 1);
 
 // Isolate lowest set bit
+// example n=0x00001100
+// after isolation n = 0x00000100
 int lowbit = n & (-n);
 
 // Count set bits (Brian Kernighan)

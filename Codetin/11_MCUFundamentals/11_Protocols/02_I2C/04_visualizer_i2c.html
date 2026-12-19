@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>I2C Visualizer Teacher — 27" Wide Light Mode</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --subpanel: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --scl: #0284c7;
+      --sda: #059669;
+      --accent: #d97706;
+      --accent-soft: #fef3c7;
+      --audio: #4f46e5;
+      --audio-soft: #eef2ff;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    body {
+      margin: 0;
+      padding: 18px 24px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      overflow-x: hidden;
+    }
+    .app {
+      width: 100%;
+      max-width: 1840px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      min-width: 0;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .title {
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .meta {
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    svg#busSvg {
+      width: 100%;
+      height: 310px;
+      display: block;
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+    canvas#laCanvas {
+      width: 100%;
+      height: 285px;
+      display: block;
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .notes-stack {
+      display: grid;
+      gap: 12px;
+    }
+    .note-box {
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid var(--scl);
+      border-radius: 8px;
+      padding: 11px 14px;
+      overflow-y: auto;
+    }
+    .note-box.bus-note {
+      height: 76px;
+    }
+    .note-box.intuition {
+      border-left-color: var(--accent);
+      background: #fffbeb;
+      height: 82px;
+    }
+    .note-box.narration-box {
+      border-left-color: var(--audio);
+      background: var(--audio-soft);
+      height: 158px;
+    }
+    .note-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .note-box.intuition .note-label { color: #92400e; }
+    .note-box.narration-box .note-label { color: #3730a3; }
+    .note-text {
+      line-height: 1.48;
+      color: var(--text);
+      font-size: 0.94rem;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .control-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--subpanel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .control-group select {
+      border: none;
+      background: transparent;
+      padding: 4px 2px;
+      font-size: 0.86rem;
+      max-width: 260px;
+    }
+    button, select {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover, select:hover {
+      border-color: var(--scl);
+      background: var(--subpanel);
+    }
+    button.primary {
+      background: var(--scl);
+      color: #ffffff;
+      border-color: var(--scl);
+    }
+    button.primary:hover { filter: brightness(0.95); }
+    button.audio-toggle.active {
+      background: var(--audio);
+      color: #ffffff;
+      border-color: var(--audio);
+    }
+    .bit-strip {
+      display: grid;
+      grid-template-columns: repeat(20, minmax(0, 1fr));
+      gap: 5px;
+      height: 58px;
+      align-items: stretch;
+    }
+    @media (max-width: 1250px) {
+      .bit-strip {
+        display: flex;
+        overflow-x: auto;
+        padding-bottom: 6px;
+      }
+    }
+    .bit-cell {
+      min-width: 0;
+      padding: 6px 4px;
+      text-align: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--subpanel);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    @media (max-width: 1250px) {
+      .bit-cell { min-width: 58px; }
+    }
+    .bit-cell.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+    }
+    .bit-cell .lbl {
+      color: var(--muted);
+      font-size: 0.68rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+    .bit-cell .val {
+      font-weight: 800;
+      font-size: 0.78rem;
+      margin-top: 2px;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .inspector {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (max-width: 900px) {
+      .inspector { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kv {
+      background: var(--subpanel);
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 9px 12px;
+      height: 62px;
+      overflow: hidden;
+    }
+    .kv span { display: block; color: var(--muted); font-size: 0.74rem; font-weight: 600; }
+    .kv strong {
+      display: block;
+      margin-top: 3px;
+      font-size: 0.95rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- TOP: 4. BIT-BY-BIT STEPPER & AUDIO CONTROLS -->
+    <section class="card">
+      <div class="controls">
+        <button id="prevBtn">Prev</button>
+        <button id="nextBtn" class="primary">Next Step</button>
+        <button id="playBtn">Play</button>
+        <button id="resetBtn">Reset</button>
+        <button id="audioToggleBtn" class="audio-toggle" aria-pressed="false">Audio Explain: Off</button>
+        <button id="replayAudioBtn">Replay Audio</button>
+
+        <label class="control-group" for="voiceSelect">
+          <span>Voice</span>
+          <select id="voiceSelect">
+            <option value="">System Default</option>
+          </select>
+        </label>
+
+        <label class="control-group" for="rateSelect">
+          <span>Speed</span>
+          <select id="rateSelect">
+            <option value="0.85">0.85x (Slow)</option>
+            <option value="1" selected>1.0x (Normal)</option>
+            <option value="1.15">1.15x (Brisk)</option>
+            <option value="1.3">1.3x (Fast)</option>
+          </select>
+        </label>
+
+        <select id="presetSelect" aria-label="Teaching Scenario">
+          <option value="write50">Scenario A: Write 0xA5 to Slave 0x50 — ACK</option>
+          <option value="nack77">Scenario B: Write 0xA5 to Slave 0x77 — NACK</option>
+        </select>
+      </div>
+      <div class="bit-strip" id="bitStrip"></div>
+      <div class="inspector">
+        <div class="kv"><span>Active Symbol</span><strong id="infoSymbol">-</strong></div>
+        <div class="kv"><span>7-Bit Device Address</span><strong id="infoAddr7">-</strong></div>
+        <div class="kv"><span>8-Bit Wire Address Byte</span><strong id="infoAddr8">-</strong></div>
+        <div class="kv"><span>Current SDA Driver</span><strong id="infoDriver">-</strong></div>
+      </div>
+    </section>
+
+    <!-- MIDDLE: 3. SALEAE-STYLE LOGIC ANALYZER WAVEFORMS -->
+    <section class="card">
+      <div class="card-header">
+        <div class="title">3. Saleae-Style Logic Analyzer Waveforms</div>
+        <div class="meta">Click any bit column to jump • Dashed line marks SCL rising sample edge</div>
+      </div>
+      <canvas id="laCanvas" width="1760" height="285"></canvas>
+    </section>
+
+    <!-- BOTTOM: 1. BUS TOPOLOGY (SVG) & 2. INSTRUCTOR, INTUITION & AUDIO SCRIPT -->
+    <div class="bottom-grid">
+      <section class="card">
+        <div class="card-header">
+          <div class="title">1. Bus Topology &amp; Open-Drain Ownership</div>
+          <div class="meta" id="busStatus">Idle — Pull-ups hold SCL &amp; SDA HIGH</div>
+        </div>
+        <svg id="busSvg" viewBox="0 0 960 270" preserveAspectRatio="xMidYMid meet" aria-label="I2C Bus Topology">
+          <line x1="50" y1="28" x2="910" y2="28" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 5" />
+          <text x="16" y="32" fill="#475569" font-size="12" font-weight="700">VCC</text>
+
+          <line x1="190" y1="76" x2="900" y2="76" stroke="#0284c7" stroke-width="3.5" />
+          <text x="150" y="80" fill="#0284c7" font-size="13" font-weight="800">SCL</text>
+
+          <line id="sdaRailSvg" x1="190" y1="130" x2="900" y2="130" stroke="#059669" stroke-width="3.5" />
+          <text x="150" y="134" fill="#059669" font-size="13" font-weight="800">SDA</text>
+
+          <!-- Pull-up resistors -->
+          <line x1="275" y1="28" x2="275" y2="76" stroke="#64748b" stroke-width="2" />
+          <rect x="268" y="42" width="14" height="22" rx="2" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+          <text x="288" y="57" fill="#475569" font-size="11" font-weight="600">Rp</text>
+
+          <line x1="345" y1="28" x2="345" y2="130" stroke="#64748b" stroke-width="2" />
+          <rect x="338" y="42" width="14" height="22" rx="2" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+          <text x="358" y="57" fill="#475569" font-size="11" font-weight="600">Rp</text>
+
+          <!-- Master -->
+          <g id="masterNode">
+            <rect x="20" y="60" width="115" height="88" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="2.5" />
+            <text x="77" y="89" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="800">Master</text>
+            <text x="77" y="109" text-anchor="middle" fill="#475569" font-size="11">Clock &amp; Start/Stop</text>
+            <text x="77" y="128" text-anchor="middle" fill="#0284c7" font-size="10" font-weight="700">Open-Drain I/O</text>
+          </g>
+
+          <!-- Target 1: 0x50 -->
+          <g id="slave50" data-addr="0x50">
+            <rect x="500" y="172" width="190" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2" />
+            <text x="595" y="198" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="800">EEPROM (7-bit: 0x50)</text>
+            <text x="595" y="219" text-anchor="middle" fill="#475569" font-size="12">Binary: 1010000</text>
+            <line x1="555" y1="76" x2="555" y2="172" stroke="#0284c7" stroke-width="2" />
+            <line x1="635" y1="130" x2="635" y2="172" stroke="#059669" stroke-width="2" />
+          </g>
+
+          <!-- Target 2: 0x68 -->
+          <g id="slave68" data-addr="0x68">
+            <rect x="725" y="172" width="190" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2" />
+            <text x="820" y="198" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="800">RTC Clock (7-bit: 0x68)</text>
+            <text x="820" y="219" text-anchor="middle" fill="#475569" font-size="12">Binary: 1101000</text>
+            <line x1="780" y1="76" x2="780" y2="172" stroke="#0284c7" stroke-width="2" />
+            <line x1="860" y1="130" x2="860" y2="172" stroke="#059669" stroke-width="2" />
+          </g>
+        </svg>
+      </section>
+
+      <section class="card notes-stack">
+        <div class="card-header" style="margin-bottom: 0;">
+          <div class="title">2. Instructor, Intuition &amp; Audio Script</div>
+          <div class="meta" id="stepCounter">Step 1</div>
+        </div>
+        <div class="note-box bus-note">
+          <div class="note-label">What Happens on the Bus</div>
+          <div class="note-text" id="whatHappens"></div>
+        </div>
+        <div class="note-box intuition">
+          <div class="note-label">Intuition Builder (Why &amp; Saleae Clue)</div>
+          <div class="note-text" id="intuitionNote"></div>
+        </div>
+        <div class="note-box narration-box">
+          <div class="note-label">Spoken Narration Script</div>
+          <div class="note-text" id="narrationPreview"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    function addrBitNarration(index, bit, hexAddr7, isNack) {
+      const targetNote = isNack
+        ? "Neither the EEPROM at hex 50 nor the RTC at hex 68 matches hex 77."
+        : "Hex 50 in binary is 1010000, matching our EEPROM.";
+
+      switch (index) {
+        case 6:
+          return bit
+            ? "First comes address bit six, the most significant bit, set to one—letting the pull-up bring SDA high while all devices wake up to listen."
+            : `First comes address bit six, the most significant bit, pulled down to zero. Because I2C is big-endian—most significant bit first—the highest-weighted bit goes out first. ${targetNote}`;
+        case 5:
+          return bit
+            ? "Moving to address bit five, still in big-endian order from most significant bit down to least significant bit, set to one."
+            : "Moving to address bit five, still in big-endian order from most significant bit down to least significant bit, pulled to zero.";
+        case 4:
+          return bit
+            ? "Clocking address bit four next as we shift out the seven-bit address most significant bit first, set to one."
+            : "Clocking address bit four next as we shift out the seven-bit address most significant bit first, set to zero.";
+        case 3:
+          return bit
+            ? "Now comes address bit three, continuing in big-endian order as a one."
+            : "Now comes address bit three, continuing in big-endian order as a zero.";
+        case 2:
+          return bit
+            ? "Here is address bit two, moving toward the lower bits of the seven-bit address, set to one."
+            : "Here is address bit two, moving toward the lower bits of the seven-bit address, set to zero.";
+        case 1:
+          return bit
+            ? "Now address bit one—almost done with the seven-bit address—set to one."
+            : "Now address bit one—almost done with the seven-bit address—set to zero.";
+        case 0:
+        default:
+          return bit
+            ? `Finally, address bit zero, the least significant bit of the seven-bit address ${hexAddr7}, set to one. All seven address bits are now sent in big-endian order.`
+            : `Finally, address bit zero, the least significant bit of the seven-bit address ${hexAddr7}, set to zero. All seven address bits are now sent in big-endian order.`;
+      }
+    }
+
+    function dataBitNarration(index, bit) {
+      switch (index) {
+        case 7:
+          return bit
+            ? "Now we send the eight-bit byte—hex A5—starting with bit seven, the most significant bit. Just like the address, data bytes on I2C are big-endian: most significant bit first. This bit is one."
+            : "Now we send the eight-bit byte—hex A5—starting with bit seven, the most significant bit. Just like the address, data bytes on I2C are big-endian: most significant bit first. This bit is zero.";
+        case 6:
+          return bit
+            ? "Next is data bit six of hex A5, clocked out in big-endian order as a one."
+            : "Next is data bit six of hex A5, clocked out in big-endian order as a zero.";
+        case 5:
+          return bit
+            ? "Here is data bit five of hex A5, moving from high bit to low bit, set to one."
+            : "Here is data bit five of hex A5, moving from high bit to low bit, set to zero.";
+        case 4:
+          return bit
+            ? "Now data bit four of hex A5, in big-endian order, set to one."
+            : "Now data bit four of hex A5, in big-endian order, set to zero.";
+        case 3:
+          return bit
+            ? "Clocking data bit three of hex A5 as a one."
+            : "Clocking data bit three of hex A5 as a zero.";
+        case 2:
+          return bit
+            ? "Here is data bit two of hex A5, set to one."
+            : "Here is data bit two of hex A5, set to zero.";
+        case 1:
+          return bit
+            ? "Now data bit one of hex A5, set to one."
+            : "Now data bit one of hex A5, set to zero.";
+        case 0:
+        default:
+          return bit
+            ? "Last is data bit zero, the least significant bit of hex A5, set to one—completing all eight bits of the byte."
+            : "Last is data bit zero, the least significant bit of hex A5, set to zero—completing all eight bits of the byte.";
+      }
+    }
+
+    function buildSteps(mode) {
+      const addr7 = mode === "nack77" ? 0x77 : 0x50;
+      const isNack = mode === "nack77";
+      const ackBit = isNack ? 1 : 0;
+      const rwBit = 0;
+      const wireByte = (addr7 << 1) | rwBit;
+      const dataByte = 0xa5;
+      const hexAddr7 = "0x" + addr7.toString(16).toUpperCase();
+      const hexWire = "0x" + wireByte.toString(16).toUpperCase().padStart(2, "0");
+      const slaveLabel = addr7 === 0x50 ? "EEPROM at address 0x50" : `slave at address ${hexAddr7}`;
+
+      const summaryNarration = isNack
+        ? `Summary before we begin: we are going to write byte hex A5 from the master to the ${slaveLabel}. We will start with a Start condition, send seven address bits in big-endian order—most significant bit first—followed by a read-write bit, check for an acknowledge on the ninth clock pulse, clock out eight data bits most significant bit first, check the data acknowledge, and finish with a Stop condition. For this run, no slave matches ${hexAddr7}, so we will see a NACK.`
+        : `Summary before we begin: we are going to write byte hex A5 from the master to the ${slaveLabel}. We will start with a Start condition, send seven address bits in big-endian order—most significant bit first—followed by a read-write bit, check for an acknowledge on the ninth clock pulse, clock out eight data bits most significant bit first, check the data acknowledge, and finish with a Stop condition.`;
+
+      const list = [
+        {
+          name: "START",
+          scl: [1, 1],
+          sda: [1, 0],
+          driver: "Master (pulls SDA LOW)",
+          what: `Summary: Master writes 0xA5 to slave ${hexAddr7}. START pulls SDA LOW while SCL is HIGH.`,
+          intuition: "START is a special framing condition, not a data bit, because SDA transitions while SCL is HIGH.",
+          narration: `${summaryNarration} First, we need to start the communication, so we use a Start bit—which is really a special Start condition. Because normal data bits only change while the clock is low, pulling the data line low while the clock stays high acts as a special framing signal that tells every device on the bus a transaction is beginning.`
+        }
+      ];
+
+      for (let i = 6; i >= 0; i--) {
+        const bit = (addr7 >> i) & 1;
+        list.push({
+          name: `A${i} (${bit})`,
+          scl: [0, 1],
+          sda: [bit, bit],
+          driver: bit === 0 ? "Master (pulls LOW)" : "Pull-up Rp (released HIGH)",
+          what: `7-bit slave address ${hexAddr7}: bit A${i} = ${bit} (MSB-first / big-endian).`,
+          intuition: "I2C sends bits MSB-first (bit 6 down to bit 0); 0 pulls SDA low, 1 releases SDA to float high via pull-up.",
+          narration: addrBitNarration(i, bit, hexAddr7, isNack)
+        });
+      }
+
+      list.push({
+        name: "W (0)",
+        scl: [0, 1],
+        sda: [rwBit, rwBit],
+        driver: "Master (pulls LOW)",
+        what: `Read/Write bit = 0 (Write). Combined with ${hexAddr7}, the 8-bit wire byte is ${hexWire}.`,
+        intuition: `0 = Write, 1 = Read. Shifting ${hexAddr7} left by 1 with 0 gives wire byte ${hexWire}.`,
+        narration: `After all seven address bits are sent, here is a special bit again: the read-write bit. Zero means write, and one means read. Here it is zero because we are writing to the slave, which combines with ${hexAddr7} to form the eight-bit wire address byte ${hexWire}.`
+      });
+
+      list.push({
+        name: isNack ? "NACK (1)" : "ACK (0)",
+        scl: [0, 1],
+        sda: [ackBit, ackBit],
+        driver: isNack ? "Pull-up Rp (no slave responds)" : "Matched Slave (pulls SDA LOW)",
+        what: isNack
+          ? `9th clock pulse (Address ACK slot): no slave owns ${hexAddr7}, so SDA stays HIGH = NACK (1).`
+          : `9th clock pulse (Address ACK slot): slave at ${hexAddr7} pulls SDA LOW = ACK (0).`,
+        intuition: "ACK (0) confirms a slave claimed the address; NACK (1) means no slave answered or it is busy.",
+        narration: isNack
+          ? `Again we have a special bit on the ninth clock pulse: ACK or NACK. ACK—an active-low zero—tells the master a slave recognized its address and is ready; NACK—leaving the line high as a one—means no device matched or the slave is not ready to accept. Since no slave is at ${hexAddr7}, the line stays high for a NACK.`
+          : `Again we have a special bit on the ninth clock pulse: ACK or NACK. ACK is an active-low zero pulled down by the slave to confirm it recognizes its address and is ready; NACK—leaving the line high as a one—means no device matched or the slave cannot accept right now. Here the slave at ${hexAddr7} pulls the line low to send an ACK.`
+      });
+
+      for (let i = 7; i >= 0; i--) {
+        const bit = (dataByte >> i) & 1;
+        list.push({
+          name: `D${i} (${bit})`,
+          scl: [0, 1],
+          sda: [bit, bit],
+          driver: bit === 0 ? "Master (pulls LOW)" : "Pull-up Rp (released HIGH)",
+          what: `8-bit byte 0xA5: bit D${i} = ${bit} (MSB-first / big-endian).`,
+          intuition: "Each 8-bit byte on I2C shifts out MSB-first (bit 7 down to bit 0).",
+          narration: dataBitNarration(i, bit)
+        });
+      }
+
+      list.push({
+        name: isNack ? "NACK (1)" : "ACK (0)",
+        scl: [0, 1],
+        sda: [ackBit, ackBit],
+        driver: isNack ? "Pull-up Rp (no slave)" : "Matched Slave (pulls SDA LOW)",
+        what: isNack
+          ? "9th clock of data byte: no slave ACKed the byte (NACK = 1)."
+          : "9th clock of data byte: slave pulls SDA LOW to ACK receipt of 0xA5.",
+        intuition: "Address ACK (9th bit of address frame) confirms target selection; Data ACK (9th bit of data byte) confirms payload byte acceptance.",
+        narration: isNack
+          ? "Once again we have a special ACK or NACK bit on the ninth clock pulse. Unlike the earlier address ACK—which checks whether a slave exists at that address—this data ACK checks whether the slave actually received and accepted the eight data bits. With no active slave here, it remains a NACK."
+          : "Once again we have a special ACK bit on the ninth clock pulse. How does this data ACK differ from the earlier ninth-bit address ACK? The address ACK after the address byte confirms that a slave with that address is present and ready to talk; this data ACK after the eight data bits confirms that the slave actually received and accepted the byte hex A5. Here the slave pulls data low to acknowledge the byte."
+      });
+
+      list.push({
+        name: "STOP",
+        scl: [1, 1],
+        sda: [0, 1],
+        driver: "Master (releases SDA HIGH)",
+        what: `STOP: SDA rises HIGH while SCL is HIGH. Frame complete: START -> ${hexAddr7} + W -> ACK -> 0xA5 -> ACK -> STOP.`,
+        intuition: "STOP returns SDA high while SCL is high, ending the transaction and freeing the bus.",
+        narration: `At last we have the Stop bit—a Stop condition where the clock stays high and the data line rises back to high, signaling that the transfer is complete and releasing the bus. To conclude and summarize this simple I2C write frame: a Start condition begins the exchange, seven big-endian address bits select the slave, the read-write bit sets write mode, the address ACK confirms the target, eight big-endian data bits send hex A5, the data ACK confirms byte reception, and a Stop condition ends the frame.`
+      });
+
+      return { steps: list, addr7, wireByte, ackBit, isNack };
+    }
+
+    let mode = "write50";
+    let state = buildSteps(mode);
+    let activeStep = 0;
+    let timer = null;
+    let advanceTimer = null;
+    let speechSeq = 0;
+    let audioEnabled = false;
+    let voicesList = [];
+    let userPickedVoice = false;
+
+    const canvas = document.getElementById("laCanvas");
+    const ctx = canvas.getContext("2d");
+    const bitStrip = document.getElementById("bitStrip");
+    const audioToggleBtn = document.getElementById("audioToggleBtn");
+    const playBtn = document.getElementById("playBtn");
+    const voiceSelect = document.getElementById("voiceSelect");
+    const rateSelect = document.getElementById("rateSelect");
+
+    function findPreferredUkFemaleVoice(voices) {
+      if (!voices || !voices.length) return null;
+      const exact = voices.find((v) => /google\s+uk\s+english\s+female/i.test(v.name));
+      if (exact) return exact;
+      const ukFemale = voices.find(
+        (v) => (v.lang.toLowerCase() === "en-gb" || /uk|british/i.test(v.name)) && /female/i.test(v.name)
+      );
+      if (ukFemale) return ukFemale;
+      const googleUk = voices.find((v) => /google/i.test(v.name) && v.lang.toLowerCase() === "en-gb");
+      if (googleUk) return googleUk;
+      return voices.find((v) => v.lang.toLowerCase().startsWith("en-gb")) || null;
+    }
+
+    function populateVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const available = window.speechSynthesis.getVoices();
+      if (!available.length) return;
+
+      const prevUri = voiceSelect.value;
+      voicesList = available;
+      voiceSelect.innerHTML = `<option value="">System Default</option>`;
+
+      const sorted = [...available].sort((a, b) => {
+        const aEn = a.lang.toLowerCase().startsWith("en") ? 0 : 1;
+        const bEn = b.lang.toLowerCase().startsWith("en") ? 0 : 1;
+        if (aEn !== bEn) return aEn - bEn;
+        return a.name.localeCompare(b.name);
+      });
+
+      sorted.forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})`;
+        voiceSelect.appendChild(opt);
+      });
+
+      if (userPickedVoice && prevUri && sorted.some((v) => v.voiceURI === prevUri)) {
+        voiceSelect.value = prevUri;
+      } else {
+        const preferred = findPreferredUkFemaleVoice(sorted);
+        if (preferred) {
+          voiceSelect.value = preferred.voiceURI;
+        }
+      }
+    }
+
+    if ("speechSynthesis" in window) {
+      populateVoices();
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function getSelectedVoice() {
+      if (!voicesList.length) return null;
+      if (voiceSelect.value) {
+        return voicesList.find((v) => v.voiceURI === voiceSelect.value) || null;
+      }
+      return findPreferredUkFemaleVoice(voicesList);
+    }
+
+    function getSpeechRate() {
+      const parsed = parseFloat(rateSelect.value);
+      return Number.isFinite(parsed) ? parsed : 1.0;
+    }
+
+    function clearPlaybackTimers() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      if (advanceTimer) {
+        clearTimeout(advanceTimer);
+        advanceTimer = null;
+      }
+    }
+
+    function stopAutoPlay() {
+      clearPlaybackTimers();
+      playBtn.textContent = "Play";
+    }
+
+    function speakCurrentStep(onComplete = null) {
+      if (advanceTimer) {
+        clearTimeout(advanceTimer);
+        advanceTimer = null;
+      }
+      const rate = getSpeechRate();
+
+      if (!("speechSynthesis" in window)) {
+        if (onComplete) advanceTimer = setTimeout(onComplete, Math.round(2400 / rate));
+        return;
+      }
+
+      const seq = ++speechSeq;
+      window.speechSynthesis.cancel();
+
+      if (!audioEnabled) {
+        if (onComplete) advanceTimer = setTimeout(onComplete, Math.round(1600 / rate));
+        return;
+      }
+
+      const cur = state.steps[activeStep];
+      const utter = new SpeechSynthesisUtterance(cur.narration);
+      const chosenVoice = getSelectedVoice();
+      if (chosenVoice) {
+        utter.voice = chosenVoice;
+        utter.lang = chosenVoice.lang;
+      } else {
+        utter.lang = "en-GB";
+      }
+      utter.rate = rate;
+      utter.pitch = 1.0;
+
+      let finished = false;
+      const done = () => {
+        if (finished || seq !== speechSeq) return;
+        finished = true;
+        if (advanceTimer) {
+          clearTimeout(advanceTimer);
+          advanceTimer = null;
+        }
+        if (onComplete) onComplete();
+      };
+
+      utter.onend = done;
+      utter.onerror = done;
+
+      const wordCount = cur.narration.trim().split(/\s+/).length;
+      const estimatedMs = Math.max(2200, Math.round(((wordCount * 380) + 700) / rate));
+      if (onComplete) {
+        advanceTimer = setTimeout(done, estimatedMs);
+      }
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function drawChamferedCapsule(ctx, x0, x1, yTop, h, fill, stroke, text, textColor, isActive) {
+      const w = x1 - x0;
+      const bevel = Math.min(10, w * 0.18, h * 0.45);
+      const yMid = yTop + h * 0.5;
+      const yBot = yTop + h;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x0 + bevel, yTop);
+      ctx.lineTo(x1 - bevel, yTop);
+      ctx.lineTo(x1, yMid);
+      ctx.lineTo(x1 - bevel, yBot);
+      ctx.lineTo(x0 + bevel, yBot);
+      ctx.lineTo(x0, yMid);
+      ctx.closePath();
+
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = isActive ? 2.4 : 1.4;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+
+      ctx.clip();
+      ctx.fillStyle = textColor;
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if (w > 26) {
+        ctx.fillText(text, (x0 + x1) * 0.5, yMid + 0.5);
+      }
+      ctx.restore();
+    }
+
+    function drawSaleaeFrameBars(ctx, steps, activeStep, padLeft, slotW) {
+      const barTop = 10;
+      const barH = 26;
+      const barMid = barTop + barH * 0.5;
+
+      const spans = [
+        { start: 0, end: 0, label: "S", fill: "#e0f2fe", stroke: "#0284c7", text: "#0369a1" },
+        {
+          start: 1,
+          end: 7,
+          label: `Addr 7b: 0x${state.addr7.toString(16).toUpperCase()} (${state.addr7.toString(2).padStart(7, "0")})`,
+          fill: "#ede9fe",
+          stroke: "#6d28d9",
+          text: "#4c1d95"
+        },
+        {
+          start: 8,
+          end: 8,
+          label: "W (0)",
+          fill: "#e0e7ff",
+          stroke: "#4338ca",
+          text: "#312e81"
+        },
+        {
+          start: 9,
+          end: 9,
+          label: state.isNack ? "NACK" : "ACK",
+          fill: state.isNack ? "#fee2e2" : "#d1fae5",
+          stroke: state.isNack ? "#dc2626" : "#059669",
+          text: state.isNack ? "#991b1b" : "#065f46"
+        },
+        {
+          start: 10,
+          end: 17,
+          label: "Data: 0xA5 (10100101)",
+          fill: "#f1f5f9",
+          stroke: "#334155",
+          text: "#0f172a"
+        },
+        {
+          start: 18,
+          end: 18,
+          label: state.isNack ? "NACK" : "ACK",
+          fill: state.isNack ? "#fee2e2" : "#d1fae5",
+          stroke: state.isNack ? "#dc2626" : "#059669",
+          text: state.isNack ? "#991b1b" : "#065f46"
+        },
+        { start: 19, end: 19, label: "P", fill: "#e0f2fe", stroke: "#0284c7", text: "#0369a1" }
+      ];
+
+      ctx.save();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, barMid);
+      ctx.lineTo(padLeft + steps.length * slotW, barMid);
+      ctx.stroke();
+      ctx.restore();
+
+      spans.forEach((sp) => {
+        const x0 = padLeft + sp.start * slotW + 2;
+        const x1 = padLeft + (sp.end + 1) * slotW - 2;
+        const isActive = activeStep >= sp.start && activeStep <= sp.end;
+        const strokeColor = isActive ? "#d97706" : sp.stroke;
+        const fillColor = isActive ? "#fef3c7" : sp.fill;
+        drawChamferedCapsule(ctx, x0, x1, barTop, barH, fillColor, strokeColor, sp.label, sp.text, isActive);
+      });
+    }
+
+    function render(shouldSpeak = false) {
+      const { steps, addr7, wireByte, isNack } = state;
+      const cur = steps[activeStep];
+
+      document.querySelectorAll("#busSvg [data-addr]").forEach((g) => {
+        const match = parseInt(g.dataset.addr, 16) === addr7 && !isNack && activeStep >= 9;
+        g.querySelector("rect").setAttribute("stroke", match ? "#059669" : "#94a3b8");
+        g.querySelector("rect").setAttribute("fill", match ? "#ecfdf5" : "#ffffff");
+      });
+
+      document.getElementById("busStatus").textContent = `${cur.name} — ${cur.driver}`;
+      document.getElementById("stepCounter").textContent = `Step ${activeStep + 1} of ${steps.length}`;
+      document.getElementById("whatHappens").textContent = cur.what;
+      document.getElementById("intuitionNote").textContent = cur.intuition;
+      document.getElementById("narrationPreview").textContent = cur.narration;
+
+      bitStrip.innerHTML = "";
+      steps.forEach((s, idx) => {
+        const cell = document.createElement("div");
+        cell.className = "bit-cell" + (idx === activeStep ? " active" : "");
+        cell.innerHTML = `<div class="lbl">#${idx + 1}</div><div class="val">${s.name}</div>`;
+        cell.onclick = () => {
+          stopAutoPlay();
+          activeStep = idx;
+          render(true);
+        };
+        bitStrip.appendChild(cell);
+      });
+
+      document.getElementById("infoSymbol").textContent = cur.name;
+      document.getElementById("infoAddr7").textContent = `0x${addr7.toString(16).toUpperCase()} (${addr7.toString(2).padStart(7, "0")}b)`;
+      document.getElementById("infoAddr8").textContent = `0x${wireByte.toString(16).toUpperCase().padStart(2, "0")} (${wireByte.toString(2).padStart(8, "0")}b)`;
+      document.getElementById("infoDriver").textContent = cur.driver;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const padLeft = 74;
+      const slotW = (canvas.width - padLeft - 20) / steps.length;
+      const sclHighY = 96, sclLowY = 140;
+      const sdaHighY = 188, sdaLowY = 232;
+
+      drawSaleaeFrameBars(ctx, steps, activeStep, padLeft, slotW);
+
+      ctx.fillStyle = "#0284c7";
+      ctx.font = "bold 14px monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("SCL", 18, 123);
+
+      ctx.fillStyle = "#059669";
+      ctx.fillText("SDA", 18, 215);
+
+      steps.forEach((s, i) => {
+        const x0 = padLeft + i * slotW;
+        const xMid = x0 + slotW * 0.5;
+        const x1 = x0 + slotW;
+
+        if (i === activeStep) {
+          ctx.fillStyle = "rgba(217, 119, 6, 0.14)";
+          ctx.fillRect(x0, 44, slotW, 206);
+        }
+
+        const isAckStep = s.name.startsWith("ACK");
+        const isNackStep = s.name.startsWith("NACK");
+        ctx.fillStyle = isNackStep ? "#fee2e2" : isAckStep ? "#d1fae5" : (i === activeStep ? "#fef3c7" : "#e2e8f0");
+        ctx.fillRect(x0 + 3, 46, slotW - 6, 18);
+        ctx.strokeStyle = i === activeStep ? "#d97706" : "#cbd5e1";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 3, 46, slotW - 6, 18);
+
+        ctx.fillStyle = isNackStep ? "#b91c1c" : isAckStep ? "#047857" : "#0f172a";
+        ctx.font = "bold 11px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(s.name, xMid, 59);
+
+        if (s.scl[0] === 0 && s.scl[1] === 1) {
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = "#cbd5e1";
+          ctx.beginPath();
+          ctx.moveTo(xMid, 72);
+          ctx.lineTo(xMid, 246);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.strokeStyle = "#0284c7";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x0, s.scl[0] ? sclHighY : sclLowY);
+        ctx.lineTo(xMid, s.scl[0] ? sclHighY : sclLowY);
+        ctx.lineTo(xMid, s.scl[1] ? sclHighY : sclLowY);
+        ctx.lineTo(x1, s.scl[1] ? sclHighY : sclLowY);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#059669";
+        ctx.beginPath();
+        ctx.moveTo(x0, s.sda[0] ? sdaHighY : sdaLowY);
+        ctx.lineTo(xMid, s.sda[0] ? sdaHighY : sdaLowY);
+        ctx.lineTo(xMid, s.sda[1] ? sdaHighY : sdaLowY);
+        ctx.lineTo(x1, s.sda[1] ? sdaHighY : sdaLowY);
+        ctx.stroke();
+      });
+
+      if (shouldSpeak) speakCurrentStep();
+    }
+
+    canvas.onclick = (e) => {
+      stopAutoPlay();
+      const rect = canvas.getBoundingClientRect();
+      const clickX = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const padLeft = 74;
+      const slotW = (canvas.width - padLeft - 20) / state.steps.length;
+      const idx = Math.floor((clickX - padLeft) / slotW);
+      if (idx >= 0 && idx < state.steps.length) {
+        activeStep = idx;
+        render(true);
+      }
+    };
+
+    document.getElementById("prevBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = Math.max(0, activeStep - 1);
+      render(true);
+    };
+    document.getElementById("nextBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = Math.min(state.steps.length - 1, activeStep + 1);
+      render(true);
+    };
+    document.getElementById("resetBtn").onclick = () => {
+      stopAutoPlay();
+      activeStep = 0;
+      speechSeq++;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      render(false);
+    };
+    audioToggleBtn.onclick = () => {
+      audioEnabled = !audioEnabled;
+      audioToggleBtn.classList.toggle("active", audioEnabled);
+      audioToggleBtn.setAttribute("aria-pressed", String(audioEnabled));
+      audioToggleBtn.textContent = audioEnabled ? "Audio Explain: On" : "Audio Explain: Off";
+      if (audioEnabled) speakCurrentStep();
+      else {
+        speechSeq++;
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      }
+    };
+    document.getElementById("replayAudioBtn").onclick = () => {
+      audioEnabled = true;
+      audioToggleBtn.classList.add("active");
+      audioToggleBtn.setAttribute("aria-pressed", "true");
+      audioToggleBtn.textContent = "Audio Explain: On";
+      speakCurrentStep();
+    };
+    voiceSelect.onchange = () => {
+      userPickedVoice = true;
+      if (audioEnabled) speakCurrentStep();
+    };
+    rateSelect.onchange = () => {
+      if (audioEnabled) speakCurrentStep();
+    };
+    playBtn.onclick = () => {
+      if (playBtn.textContent === "Pause") {
+        stopAutoPlay();
+        speechSeq++;
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      } else {
+        playBtn.textContent = "Pause";
+        const runAutoStep = () => {
+          if (playBtn.textContent !== "Pause") return;
+          render(false);
+          speakCurrentStep(() => {
+            if (playBtn.textContent !== "Pause") return;
+            activeStep = activeStep < state.steps.length - 1 ? activeStep + 1 : 0;
+            runAutoStep();
+          });
+        };
+        runAutoStep();
+      }
+    };
+    document.getElementById("presetSelect").onchange = (e) => {
+      stopAutoPlay();
+      mode = e.target.value;
+      state = buildSteps(mode);
+      activeStep = 0;
+      render(true);
+    };
+
+    render(false);
+  </script>
+</body>
+</html>
+
+<!--
+
+You are building a new teaching scenario module for my 27-inch desktop light-mode I2C Visualizer Teacher (HTML, SVG, Canvas, and Web Speech API).
+
+Follow these exact rules and design standards:
+
+1. SCENARIO GOAL & PROTOCOL ACCURACY
+- Build a new scenario: [INSERT SCENARIO HERE, e.g., "Write 1-byte register pointer 0x02 to RTC at 0x68, issue a Repeated Start (Sr), switch to Read mode, read 1 byte (0x42) with Master NACK, and end with STOP"].
+- Use accurate I2C protocol mechanics:
+  * START (S): SDA falls HIGH -> LOW while SCL is HIGH.
+  * Repeated Start (Sr): SDA falls HIGH -> LOW while SCL is HIGH *without* a prior STOP, keeping bus ownership to change direction from Write (0) to Read (1).
+  * 7-bit addressing: MSB-first (big-endian, bit 6 down to bit 0). Clearly distinguish 7-bit address (e.g., 0x68) from 8-bit wire address byte ((addr7 << 1) | rwBit, e.g., 0xD0 for Write, 0xD1 for Read).
+  * Open-drain logic: logic 0 = actively pulled LOW; logic 1 = released HIGH via pull-up resistor Rp.
+  * ACK = active-LOW (0); NACK = HIGH (1). In a Master read, the *Master* sends ACK (0) to read another byte and *Master* sends NACK (1) on the final read byte before STOP.
+  * STOP (P): SDA rises LOW -> HIGH while SCL is HIGH.
+
+2. STEP DATA STRUCTURE (`steps[]`)
+Return a `buildSteps(mode)` function where each step object has:
+- `name`: short label for bit tiles and waveform tags (e.g., "Sr", "R (1)", "M-ACK(0)", "M-NACK(1)", "A6 (1)", "D7 (0)")
+- `scl`: `[startLevel, endLevel]` using `0` or `1`
+- `sda`: `[startLevel, endLevel]` using `0` or `1`
+- `driver`: who currently controls SDA (e.g., "Master (pulls LOW)", "Pull-up Rp (released HIGH)", "Slave 0x68 (pulls SDA LOW)")
+- `what`: concise factual bus summary for the "What Happens on the Bus" card
+- `intuition`: why this step matters, common student misconceptions, or Saleae logic analyzer clues for the "Intuition Builder" card
+- `narration`: natural, non-repetitive spoken explanation for `speechSynthesis`
+
+3. NARRATION STYLE & STRUCTURE
+- On Step 0 (START), begin with a clear **transaction summary** ("We are going to..."), stating the Master, Slave(s), 7-bit address(es), direction(s), and data/register byte(s) before walking through Step 1.
+- Avoid repeating identical boilerplate sentences on every bit; vary phrasing naturally while reinforcing MSB-first (big-endian) ordering on 7-bit addresses and 8-bit bytes.
+- Explicitly explain special bits/events when they occur: START, Repeated Start (Sr), R/W bit, Address ACK/NACK, Data ACK/NACK (and how Data ACK/NACK differs from Address ACK/NACK), and STOP.
+- End the final STOP step with a concise **end-of-frame summary** recapping the full transaction flow.
+
+4. SALEAE-STYLE DECODED FRAME BARS (`spans[]`)
+- Provide the decoded span definitions for `drawSaleaeFrameBars()` so multi-bit groups render as chamfered capsules (`<=======>`) with clear labels (e.g., "S", "Addr 7b: 0x68", "W (0)", "ACK", "Reg: 0x02", "ACK", "Sr", "Addr 7b: 0x68", "R (1)", "ACK", "Data: 0x42", "M-NACK", "P") that highlight when `activeStep` is within `start..end`.
+
+5. LAYOUT & ANTI-JITTER CONSTRAINTS
+- Preserve the existing 27-inch light-mode layout order from top to bottom:
+  1) Bit-by-Bit Stepper & Audio Controls (with Google UK English Female voice preference + voice/speed selectors)
+  2) Saleae-Style Logic Analyzer Waveforms (`<canvas>`)
+  3) Bus Topology (`<svg>`) + Instructor, Intuition & Narration Notes side by side below.
+- Keep fixed card/box heights with internal scrolling (`overflow-y: auto`) on text panels so changing steps never causes layout jitter or page jumping.
+
+Output clean, ready-to-run HTML/CSS/JS code and clearly mark where to plug the new scenario into my existing file.
+
+-->
