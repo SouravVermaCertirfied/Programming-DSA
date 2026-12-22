@@ -3,7 +3,7 @@ Job **94423** is AMD’s **Lead Security Firmware Engineer** role in **Bengaluru
 -  **expert** low-level security/firmware debugging is rock-solid, and you operate like a 
 - **Lead**—owning feasibility, cross-team alignment (silicon/HW, host OS/app teams, manufacturing/bring-up), risk trade-offs, and mentoring.
 
-Use these five battle-tested war story blueprints tailored to your **Bosch HSM / NXP S32K3xx** background, structured in **Situation → Tension/Failure Mode (Task) → Root Cause & Fix (Action) → Lead Impact (Result)**.
+Use these five battle-tested war story blueprints tailored to your **Bosch HSM / NXP S32K3xx** background, structured in **Situation** → Tension/Failure Mode (**Task**) → Root Cause & Fix (**Action**) → Lead Impact (**Result**).
 
 ---
 

@@ -34,20 +34,28 @@ void *memcpy(void *dest, const void *src, size_t n   );
 ## IV Questions
 
 ### 1. Implement your own memcpy
+
 ```c
-void *memcpy(char *dest, const char *src, int size){
-    
-    // must type-cast to unsigned char for byte-wise copying
-    unsigned char *ptr = (unsigned char*) dest;
-    const unsigned char *s = (const unsigned char*) src;
-    for(int i=0;i<size;i++){
-        ptr[i] = s[i];
+
+#include <stddef.h>
+
+void *my_memcpy(void * dest, const void * src, size_t n) {
+    unsigned char *d = (unsigned char *)dest;
+    const unsigned char *s = (const unsigned char *)src;
+
+    for (size_t i = 0; i < n; i++) {
+        d[i] = s[i];
     }
+
     return dest;
 }
+
 ```
+
 ### 2. code to illustrate shallow copy of memcpy
+
 ```c
+
 struct Person{
     char *name;
 };
@@ -63,6 +71,7 @@ int main(){
     // pointing to the same memory address - SHALLOW COPY
     
 }
+
 ```
 ### 3. Implmement your own memcpy function that does deep copy.  
 - By default memcpy does shallow copy.
@@ -73,7 +82,9 @@ However, we can approximate a generic solution using function pointers and void 
 - You write a generic wrapper function that performs a deep copy using a user-supplied deep-copy logic.  
 - You pass the custom deep-copy logic for each struct type.  
 **the idea is to have a generic wrapper, that abstracts the structure specific copier function, and the calling function main tells the generic copier, which struct-specific-function has to be called for deep copy.** Here is the code now :  
+
 ```c
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -148,7 +159,9 @@ int main() {
 
 ### 4. Use `memcpy` to colne a 2D matrix
 - a. Create function to clone a matrix
+
 ```c
+
 // input is src, rows and cols
 // notice memory is being allocated in heap so that it can be returned
 int **cloneMatrix_memcpy(int **src, int rows, int cols){
@@ -159,9 +172,12 @@ int **cloneMatrix_memcpy(int **src, int rows, int cols){
     }
     return dest;
 }
+
 ```
 - b.1 Create a function to free the allocated matrix (probing question)
+
 ```c
+
 void free_matrix(int **src, int rows){
     if(src == NULL) return;
     for(int i=0; i<rows; i++){
@@ -174,12 +190,16 @@ void free_matrix(int **src, int rows){
 
 ```
 calling for b.1
+
 ```c
+
 int **clone = cloneMatrix_memcpy(src, rows, cols);
 free_matrix(clone, rows);
+
 ```
 - b.2 Improve b.1 to make sure that the calling pointer is also nullified
     Notice usage of triple stars in `src` <span style="color:red;"><strong>***</strong></span>
+
 ```c
 void free_matrix(int ***src, int rows) {
     if (src == NULL || *src == NULL) return;
@@ -192,9 +212,12 @@ void free_matrix(int ***src, int rows) {
     free(*src);
     *src = NULL;  // Now this actually nullifies the caller’s pointer
 }
+
 ```
 calling function
+
 ```c
+
 int **matrix = allocate_matrix(...);
 free_matrix(&matrix, rows);
 
@@ -204,6 +227,7 @@ free_matrix(&matrix, rows);
 Give the output of the below code snippet.  
 
 ```c
+
 here is the code. #include <stdio.h>
 #include <string.h>
 
@@ -224,9 +248,11 @@ int main()
     printf("%s", c2.name);
     return 0;
 }
+
 ```
 
 🔍 Why this output ?  
+
 ```
 printf("Hello World");
 → Prints: Hello World
