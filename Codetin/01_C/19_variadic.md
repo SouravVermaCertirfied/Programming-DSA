@@ -2,7 +2,7 @@
 
 - This allows unknown number of arguments to be passed to a function.
 - Include `<stdarg.h>` header.
-- `va_list` - to hold the variable argument list
+- `va_list` - to hold the variable argument list s an object type (a data type) declared in <stdarg.h> specifically for holding the state needed to step through unnamed variadic arguments.
 - `va_start` - init the list
 - `va_arg` - gets each argument
 - `va_end` - clean up
@@ -11,17 +11,17 @@
 Add all the passed number to variadic function.  
 ```c
 #include<stdio.h>
-#include<stdarg.h>
+#include<stdarg.h> // ☢️
 
 int sumIt(int count, ... ){
-    va_list nums;
-    va_start(nums, count);
+    va_list nums;               // Declares a variable to hold the list of variable arguments
+    va_start(nums, count);      // Initializes 'nums' to start reading arguments right after 'count'
     int sum = 0;
     for(int i=0; i<count; i++){
-        sum += va_arg(nums, int);
+        sum += va_arg(nums, int); // Fetches the next argument as an 'int' and adds it to 'sum'
     }
 
-    va_end(nums);
+    va_end(nums);               // Cleans up 'nums' before returning from the function
     return sum;
 }
 
@@ -39,7 +39,7 @@ and the and the variadic function should handle the logic.
 eg. some like in a list of +ve integers, the end of arguments can be -ve integer,
 OR an argument of differnt data type.
 
-## Implement your own printf function
+## Implement your own `printf` function
 
 ```c
 #include <stdio.h>

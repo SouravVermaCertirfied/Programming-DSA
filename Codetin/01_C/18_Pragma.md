@@ -59,6 +59,9 @@ int main() {
     printf("%zu", sizeof(struct Example));
     return 0;
 }
+
+#pragma pack() // this remove the impact of push(1)
+
 ```
 
 - Normally, the compiler may add padding for alignment.
@@ -67,7 +70,13 @@ int main() {
 
 Without packing, it may typically be 8 bytes.
 
-Interview favorite
+### 2.1 #pragma `pack(push, 1)`
+
+```c
+#pragma pack(push, 1) // enables struct padding, by making packing as 1 byte
+
+#pragma pack(pop) // disables strcut padding, by removeing affect of push
+```
 
 
 ### 3. `#pragma warning`

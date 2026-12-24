@@ -15,7 +15,7 @@ It takes input of just only **one parameter**.
 
 ```c
 // sytnax
-void malloc(int size);
+void *malloc(size_t size);
 
 // usage
 int *arr = (int*)malloc(40); // this allocates memory of 10 bytes to arr.
@@ -31,6 +31,8 @@ The only differnce in `calloc` is that
 ```c
 // syntax
 void* calloc(int N, int size); // Allocated size if N * size.
+// N    = number of elements to allocate
+// size = size of each element 
 
 // usage
 int *arr - (int *)calloc(10,4); // allocates 10*4 = 40 bytes
