@@ -25,7 +25,7 @@
  20. break statement
  21. inline keyword
  22. Enum
- 23. Multi-Threading in C
+ 23. Union
  24. Arrays
 
 ---
