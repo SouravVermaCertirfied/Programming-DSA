@@ -1,24 +1,28 @@
 ## What Is the NVIC?
 
-The **Nested Vectored Interrupt Controller (NVIC)** is the built-in interrupt controller inside ARM Cortex-M processors (such as Cortex-M3, M4, M7, M33). Sitting in the **Private Peripheral Bus (PPB)** space (`0xE000_E000` onward), it connects external/peripheral interrupts directly to the processor core with low latency, hardware-managed nesting, and automatic state saving.
+- the **NVIC is dedicated hardware**, while the **Vector Table (VT) is a data structure in memory** defined by software and read by the hardware when an exception occurs.
+- Cortex-M NVIC handles **vectored dispatch**, **priority preemption**, and **hardware stacking** natively.
+- NVIC sits in the **Private Peripheral Bus (PPB)** space (`0xE000_E000` onward), it connects external/peripheral interrupts directly to the processor core with low latency, hardware-managed nesting, and automatic state saving.
 
-Unlike older microcontrollers where software had to read a central status register, branch through a giant `switch` statement, and manually save/restore registers for nested interrupts, the Cortex-M NVIC handles **vectored dispatch**, **priority preemption**, and **hardware stacking** natively.
+## How NVIC and the Vector Table Differ
 
----
-
-## Core Registers & Operations (CMSIS View)
-
-In CMSIS (`core_cm4.h`), you typically use helper functions rather than hand-coding bit shifts, though interviewers love knowing the underlying register groups:
-
-| Register Group | Role | Common CMSIS Helpers |
+| Aspect | NVIC (Nested Vectored Interrupt Controller) | Vector Table (VT) |
 | --- | --- | --- |
-| **ISER / ICER** | **Interrupt Set-Enable / Clear-Enable** registers (enable or disable IRQ lines) | `NVIC_EnableIRQ(irqn)`, `NVIC_DisableIRQ(irqn)` |
-| **ISPR / ICPR** | **Interrupt Set-Pending / Clear-Pending** registers (force software-pending or clear a pending IRQ) | `NVIC_SetPendingIRQ(irqn)`, `NVIC_ClearPendingIRQ(irqn)` |
-| **IABR** | **Interrupt Active Bit** register (read-only view of whether an IRQ is currently active) | `NVIC_GetActive(irqn)` |
-| **IPR** | **Interrupt Priority** registers (8-bit slots per IRQ, with only top `N` MSBs implemented) | `NVIC_SetPriority(irqn, prio)`, `NVIC_GetPriority(irqn)` |
-| **STIR** | **Software Trigger Interrupt Register** (trigger an interrupt via software) | `NVIC_TriggerPendingIRQ(irqn)` / direct `NVIC->STIR` |
+| **Nature** | Hardware peripheral/block inside the core/MCU | Array of 32-bit words in memory (Flash or SRAM) |
+| **Owned / Written By** | Silicon designer; configured at runtime via memory-mapped registers (enable, pending, priority) | Firmware/software (startup assembly or C array placed by the linker script) |
+| **Primary Job** | Tracks pending/active interrupts, resolves priorities, supports nesting/tail-chaining, and signals the core | Maps each exception/IRQ number to the starting address of its handler (plus initial `MSP` at offset `0x00`) |
+| **Relocation** | Fixed register map in the System Control Space | Relocatable in software via the **VTOR** (Vector Table Offset Register) |
 
 ---
+
+## How NVIC Work Together on an Interrupt
+
+1. **Hardware detection:** A peripheral asserts an interrupt line into the NVIC.
+2. **Hardware arbitration:** If enabled and higher priority than the current execution level, the NVIC marks the interrupt pending/active and triggers exception entry without software polling.
+3. **Table lookup:** The processor hardware reads the entry at `VTOR + (Exception_Number * 4)` from memory (the vector table) and loads the handler address into `PC` (ensuring bit `0` is `1` for Thumb execution).
+4. **Software execution:** Your Interrupt Service Routine (ISR) runs, clears the peripheral interrupt flag, and returns (`EXC_RETURN`), letting the NVIC unstack or tail-chain into the next highest-priority pending interrupt.
+
+
 
 ## Priority Levels, Preemption & Subpriority
 

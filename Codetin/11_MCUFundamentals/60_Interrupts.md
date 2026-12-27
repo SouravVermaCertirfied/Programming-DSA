@@ -1,3 +1,5 @@
+Good read on interrupts : [ARM Interrupt Implementation](https://ece353.engr.wisc.edu/firmware-basics/arm-interrupt-implementation/)
+
 ##  1. How are interupts handled at CPU level ?
 
 ### How Are Interrupts Handled at the CPU Level?
@@ -11,6 +13,15 @@
 #### Typical Interrupt Handling Flow
 
 > Device → Interrupt Controller → CPU → Interrupt Handler → Resume Execution
+
+```
+1. The processor automatically reads the table.
+2. Finds the exception number.
+3. Calculates the address: handler_addr = VTOR + exception_number * 4
+4. Automatically pushes onto the stack: R0–R3, R12, LR, PC, xPSR
+5. Loads the PC with this address and jump to the handler.
+```
+Here R0–R3, R12, LR, PC, xPSR are saved, as part of context switching. interrupted process's register data is stored in the RAM. So, that they can be loaded back again after the interrupt has been serviced.
 
 ```
 Device
@@ -119,11 +130,3 @@ Address        Entry
 ### Strategies to Handle High Interrupt Rates
 - Interrupt Coalescing / Batching: Instead of interrupting for every event, the hardware batches events.
 - Use DMA and Buffers : Peripherals place data into ring buffers using DMA.
-
-
-
----
-
----
-<p align="left"><a href="CPU.md">← CPU.md</a></p>
-<p align="right" style="margin-top:-2.4em;"><a href="timersAndClock.md">timersAndClock.md →</a></p>
