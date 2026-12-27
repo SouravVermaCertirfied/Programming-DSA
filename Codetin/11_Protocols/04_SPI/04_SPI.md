@@ -1,13 +1,18 @@
 ## SPI Technical Specification & Architecture
 
-**SPI (Serial Peripheral Interface)** is a **full-duplex, synchronous, serial communication interface** used for short-distance communication, typically between a microcontroller and peripheral ICs. Unlike I2C, SPI is a "push-pull" architecture, allowing for significantly higher data rates.
-- SPI also work in tx only / rx only modes. for that you can remove one of the pins MISO/MOSI.
+**SPI (Serial Peripheral Interface)** is a - serial communication: 
+- Full-duplex
+- Synchronous (uses clk)
+- "Push-Pull" architecture (for  higher data rates) 
+- 4 Pin - SPI also work in Tx only / Rx only modes. for that you can remove one of the pins MISO/MOSI.
+- Shift Register
+- No built-in addressing and `ACK`
 
----
+
 
 ## 1. Physical Layer (PHY)
 
-SPI is a 4-wire interface. It requires more pins than I2C but eliminates the need for pull-up resistors and complex addressing logic.
+SPI is a 4-wire interface. 
 
 * **SCLK (Serial Clock):** clock signal generated Controller.
 * **MOSI**: to slave sent by master
@@ -32,17 +37,14 @@ SPI operates on a **Shift Register** principle. As a bit is shifted out of the C
 
 SPI is flexible regarding how data is sampled. There are four distinct "Modes" defined by two parameters:
 
-* **CPOL (Polarity):** Defines the idle state of the clock.
-* `0`: Clock idles Low.
-* `1`: Clock idles High.
+* **CPOL (Polarity):** Defines the idle state of the clock.  `0`: Clock idles Low.  `1`: Clock idles High. 
 
-
-* **CPHA (Phase):** Defines which clock edge captures the data.
-* `0`: Data sampled on the first edge.
-* `1`: Data sampled on the second edge.
+* **CPHA (Phase):** Defines which clock edge captures the data.  `0`: Data sampled on the  irst edge.
+ `1`: Data sampled on the second edge.
 
 ![Four Modes Diagram](https://cdn.mikroe.com/knowlegebase/uploads/2016/07/15005430/spimodes.png)
 
+<details><summary> Tabular form </summary>
 | Mode | CPOL | CPHA | Means |
 | --- | --- | --- | --- |
 | **0** | 0 | 0 | idle is low , and sampling will be done in 1st edge |
@@ -50,12 +52,15 @@ SPI is flexible regarding how data is sampled. There are four distinct "Modes" d
 | **2** | 1 | 0 | idle is high, and sampling will be done in 1nd edge |
 | **3** | 1 | 1 | idle is high, and sampling will be done in 2nd edge |
 
-## 4. Bus Topologies
+</details>
+
+## 4. Bus Topologies and Variant
 
 There are two primary ways to connect multiple Targets to a single Controller:
 
 1. **Standard (Independent) CS:** Each Target has its own dedicated Chip Select line. This is the most common and fastest method.
 2. **Daisy Chaining:** The MISO of one Target is connected to the MOSI of the next. Data overflows from one device to the other like a single long shift register.
+3. **Protocol Variation**: Dual/Quad SPI (**QSPI**) (using 2 or 4 bidirectional data lines for higher read throughput, common on external flash) and 3-wire SPI (bidirectional data line).
 
 
 ## 5. SPI vs. I2C: Technical Comparison
