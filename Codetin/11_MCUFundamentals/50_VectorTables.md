@@ -2,7 +2,11 @@
 
 The **vector table** is a lookup table of **32-bit addresses** (or handler pointers) stored in memory that tells the processor where to jump when **reset**, a **system exception**, or a **peripheral interrupt** occurs.
 
-Instead of forcing software to poll peripherals or manually inspect interrupt flags from a single entry point, hardware indexes into this table using the **exception/IRQ number** and automatically branches to the corresponding **Interrupt Service Routine (ISR)**.
+Instead of forcing software to poll peripherals or manually inspect interrupt flags from a single entry point, hardware indexes into this table using the **exception/IRQ number** and automatically branches to the corresponding **Interrupt Service Routine (ISR)**.  
+
+Good article on:
+- ["Dynamic Control of ARM Cortex-M Interrupts Through Vector Tables" by Nicolai Levinet on Medium](https://medium.com/@levinet.nicolai/dynamic-control-of-arm-cortex-m-interrupts-through-vector-tables-25d1c306f0cb)
+- ["Fixing Cortex-M Vector Table Relocation Bugs in Startup Code" by Jithin Tom on emdeddedSoft](https://www.embeddedsoft.net/fixing-cortex-m-vector-table-relocation-bugs-in-startup-code/#the-reset-sequence-and-vtor-timing)
 
 ---
 

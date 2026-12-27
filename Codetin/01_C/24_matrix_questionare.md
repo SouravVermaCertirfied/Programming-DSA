@@ -244,7 +244,7 @@ Here is the complete answer key and step-by-step explanation for all 10 problems
 * `rowPtr` is `int (*)[3]` initialized to `arr + 1`, so `rowPtr[0]` is row `1` (`{8, 10, 12}`) and `rowPtr[1]` is row `2` (`{14, 16, 18}`).
 * `rowPtr[0][2]`: Row `0` relative to `rowPtr` is `arr[1]`; index `[2]` gives `12`.
 * `rowPtr[1][0]`: Row `1` relative to `rowPtr` is `arr[2]`; index `[0]` gives `14`.
-* `*(*rowPtr + 1)`: `*rowPtr` is `arr[1]` (decays to `&arr[1][0]`), `+ 1` points to `&arr[1][1]`, and dereferencing gives `10`.
+* `*(*rowPtr + 1)`: `*rowPtr` is `arr[1]` (decays to `&arr[1][0]`), `+ 1` points to `&arr[1][1]`, and dereferencing gives `10`. 
 
 
 </details>
