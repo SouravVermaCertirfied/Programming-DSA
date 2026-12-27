@@ -110,12 +110,12 @@ __ISB();
 - Eg in cortex M0, the uC does not has a VTOR.
 - then we can create a handler dispatcher. 
 - After the interruption, it will go to the function that is declared in the vector table, but from that function we can redirect to the selected handler.
-- Startup files commonly define ISRs as `__attribute__((weak))` aliases pointing to a `Default_Handler` (often an infinite loop) so you only override the interrupts you actually use.
 
 ## `.weak` in vector tables
 
 - In a vector table, .weak (or __attribute__((weak)) in C/C++) marks an interrupt handler symbol so that a strong definition elsewhere overrides it during linking, while an unused interrupt still links cleanly to a default/dummy handler instead of failing with an "undefined reference" error.
 - If a peripheral interrupt line ever fires when you did not write a strong handler, the weak symbol ensures the vector table still points to a known, deterministic fallback (such as an infinite loop or fault handler) instead of leaving a missing symbol or jumping to an unintended address.
+- Startup files commonly define ISRs as `__attribute__((weak))` aliases pointing to a `Default_Handler` (often an infinite loop) so you only override the interrupts you actually use.
 
 ## Trampoline
 Beyond the scope of this text.
