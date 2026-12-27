@@ -2,7 +2,12 @@
 
 - A architecture specific data structure, through which process can know where to jump when asynchronous events like (resets, execptions, hardware interrupts) occur.
 - Vector tables serve as entry points for such events.
-- 
+
+---
+
+Good article on VT:
+- ["Dynamic Control of ARM Cortex-M Interrupts Through Vector Tables" by Nicolai Levinet on Medium](https://medium.com/@levinet.nicolai/dynamic-control-of-arm-cortex-m-interrupts-through-vector-tables-25d1c306f0cb)
+- ["Fixing Cortex-M Vector Table Relocation Bugs in Startup Code" by Jithin Tom on emdeddedSoft](https://www.embeddedsoft.net/fixing-cortex-m-vector-table-relocation-bugs-in-startup-code/#the-reset-sequence-and-vtor-timing)
 
 ## Cortex-M Reset & VTOR Sequence
 
