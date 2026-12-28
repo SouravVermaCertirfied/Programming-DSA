@@ -94,8 +94,14 @@ void spi_driver_deinit(const spi_cfg_t *cfg) {
 
 ## Write a minimal driver for SPI to read and write interview pov
 
-In an embedded systems interview, interviewers rarely want a giant vendor HAL dump. They want a **minimal, clean, full-duplex read/write driver** that proves you understand **how SPI actually shifts bits**, how **chip select (CS)** and **clock polarity/phase (CPOL/CPHA)** work, and how you separate **hardware register access** from **driver logic**.
-
+```
+The minimal code should demonstrate the following:
+    - Full duplex read / write
+    - Shift bits register usage
+    - Chip select
+    - CPOL CPHA config
+    - Imp register usage DR, BSY, TXE, RXNE
+```
 
 ### Minimal SPI Read/Write Driver (Bare-Metal C)
 

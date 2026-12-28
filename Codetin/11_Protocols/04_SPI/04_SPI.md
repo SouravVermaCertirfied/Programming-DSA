@@ -45,6 +45,7 @@ SPI is flexible regarding how data is sampled. There are four distinct "Modes" d
 ![Four Modes Diagram](https://cdn.mikroe.com/knowlegebase/uploads/2016/07/15005430/spimodes.png)
 
 <details><summary> Tabular form </summary>
+
 | Mode | CPOL | CPHA | Means |
 | --- | --- | --- | --- |
 | **0** | 0 | 0 | idle is low , and sampling will be done in 1st edge |
@@ -73,7 +74,19 @@ There are two primary ways to connect multiple Targets to a single Controller:
 | **Communication** | Full-Duplex | Half-Duplex |
 | **Flow Control** | None | Clock Stretching |
 
-## 6. SPI in 3-pin mode
+## Internal block diagram SPI in STM32F4xx
+
+<img src="img\SPI_BlockDiagram.png"
+     alt="SPI Block Diagram"
+     style="max-width: 500px; height: auto; display: block; margin: 0 auto;">
+
+## 7. Critical Design Constraints
+
+* **Distance:** SPI is highly susceptible to noise over long distances due to the lack of differential signaling and high speeds.
+* **Reflections:** At high SCLK frequencies, traces must be treated as transmission lines to avoid signal reflections.
+* **Power:** Since it uses push-pull CMOS outputs, it generally consumes more power during high-speed switching than I2C's open-drain setup.
+
+## 8. SPI in 3-pin mode
 
 ### When This 3-Pin Setup Works
 
@@ -85,10 +98,4 @@ There are two primary ways to connect multiple Targets to a single Controller:
 * **Devices that require commands or addresses first:** Most flash memories, RTCs, displays, and programmable sensors require the master to send an opcode or register address on `MOSI` before they output data on `MISO`.
 * **Unconfigured hardware defaults:** If a sensor powers up in a sleep state, wrong resolution, or different SPI mode and needs a setup byte over `MOSI`, you will not be able to configure it.
 * **Leaving the slave's MOSI input floating:** On the slave side, an unconnected `MOSI` pin should be tied to a known logic level (`VDD` or `GND`) via a pull resistor rather than left floating, so internal logic does not draw extra current or misread noise.
-
-## 7. Critical Design Constraints
-
-* **Distance:** SPI is highly susceptible to noise over long distances due to the lack of differential signaling and high speeds.
-* **Reflections:** At high SCLK frequencies, traces must be treated as transmission lines to avoid signal reflections.
-* **Power:** Since it uses push-pull CMOS outputs, it generally consumes more power during high-speed switching than I2C's open-drain setup.
 
