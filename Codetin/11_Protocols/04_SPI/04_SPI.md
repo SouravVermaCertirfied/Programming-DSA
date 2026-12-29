@@ -1,6 +1,6 @@
-## SPI Technical Specification & Architecture
+# SPI (Serial Peripheral Interface)
 
-**SPI (Serial Peripheral Interface)** is a - serial communication: 
+SPI is a - serial communication: 
 - Full-duplex
 - Synchronous (uses clk)
 - "Push-Pull" architecture (for  higher data rates) 
@@ -8,7 +8,7 @@
 - Shift Register
 - No built-in addressing and `ACK`
 
-
+Good read on : [SPI Protocol Deep Dive: Clock Polarity, Phase, and Multi-Slave Design](https://nerdyelectronics.com/spi-protocol-deep-dive/#daisy-chain)
 
 ## 1. Physical Layer (PHY)
 

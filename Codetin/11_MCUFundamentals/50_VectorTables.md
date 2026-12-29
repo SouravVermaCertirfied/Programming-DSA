@@ -19,6 +19,8 @@ g_pfnVectors:
   
   ...goes on
 ```
+> - The value of _estack is ususally the end of RAM. because the Stack grows from high memory to low memory.  
+> The Reset_Handler has value (reset handler address + 1). Due to thumb bit.
 
 ## Relocation
 
